@@ -65,7 +65,7 @@ return new class extends \plugins\Gateway {
                 $parts[$k][] = $v;
             }
             $timestamp = (int)($parts['t'][0] ?? 0);
-            $expected = hash_hmac('sha256', $timestamp . '.' . $raw, $secret);
+            $expected = hash_hmac('SHA256', $timestamp . '.' . $raw, $secret);
             $valid = false;
             foreach ($parts['v1'] ?? [] as $sig) if (hash_equals($expected, $sig)) $valid = true;
             if (!$valid) return $this->fail('Webhook 签名错误');

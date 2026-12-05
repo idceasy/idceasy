@@ -19,13 +19,13 @@ return new class extends \plugins\Registrar {
         $timestamp = time();
         $date = gmdate('Y-m-d', $timestamp);
         $payload = json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $canonical = "POST\n/\n\ncontent-type:application/json; charset=utf-8\nhost:" . $host . "\n\ncontent-type;host\n" . hash('sha256', $payload);
+        $canonical = "POST\n/\n\ncontent-type:application/json; charset=utf-8\nhost:" . $host . "\n\ncontent-type;host\n" . hash('SHA256', $payload);
         $scope = $date . '/' . $service . '/tc3_request';
-        $stringToSign = "TC3-HMAC-SHA256\n" . $timestamp . "\n" . $scope . "\n" . hash('sha256', $canonical);
-        $kDate = hash_hmac('sha256', $date, 'TC3' . $this->config('secret_key', ''), true);
-        $kService = hash_hmac('sha256', $service, $kDate, true);
-        $kSigning = hash_hmac('sha256', 'tc3_request', $kService, true);
-        $signature = hash_hmac('sha256', $stringToSign, $kSigning);
+        $stringToSign = "TC3-HMAC-SHA256\n" . $timestamp . "\n" . $scope . "\n" . hash('SHA256', $canonical);
+        $kDate = hash_hmac('SHA256', $date, 'TC3' . $this->config('secret_key', ''), true);
+        $kService = hash_hmac('SHA256', $service, $kDate, true);
+        $kSigning = hash_hmac('SHA256', 'tc3_request', $kService, true);
+        $signature = hash_hmac('SHA256', $stringToSign, $kSigning);
         $auth = 'TC3-HMAC-SHA256 Credential=' . $this->config('secret_id', '') . '/' . $scope
             . ', SignedHeaders=content-type;host, Signature=' . $signature;
         $res = $this->http('POST', 'https://' . $host, [], [

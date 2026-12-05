@@ -17,7 +17,7 @@ class CubeDriver extends Driver
         if ((string)$this->configValue('sign', '0') === '1') {
             $ts = (string)time();
             $headers[] = 'X-ICE-TIMESTAMP: ' . $ts;
-            $headers[] = 'X-ICE-SIGN: ' . hash_hmac('sha256', $ts . $payload, (string)($this->supplier['api_key'] ?? ''));
+            $headers[] = 'X-ICE-SIGN: ' . hash_hmac('SHA256', $ts . $payload, (string)($this->supplier['api_key'] ?? ''));
         }
         $ch = curl_init($url);
         curl_setopt_array($ch, [

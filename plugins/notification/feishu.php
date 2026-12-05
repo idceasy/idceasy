@@ -32,7 +32,7 @@ return new class extends \plugins\Notification {
         if ($secret !== '') {
             $ts = (string)time();
             $payload['timestamp'] = $ts;
-            $payload['sign'] = base64_encode(hash_hmac('sha256', $ts . "\n" . $secret, $secret, true));
+            $payload['sign'] = base64_encode(hash_hmac('SHA256', $ts . "\n" . $secret, $secret, true));
         }
         $res = $this->postJson($url, $payload);
         if ($res['error'] !== '') return $this->fail('网络错误：' . $res['error']);

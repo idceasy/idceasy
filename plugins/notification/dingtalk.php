@@ -28,7 +28,7 @@ return new class extends \plugins\Notification {
         $secret = (string)$this->config('secret', '');
         if ($secret !== '') {
             $ts = (string)round(microtime(true) * 1000);
-            $sign = base64_encode(hash_hmac('sha256', $ts . "\n" . $secret, $secret, true));
+            $sign = base64_encode(hash_hmac('SHA256', $ts . "\n" . $secret, $secret, true));
             $url .= (str_contains($url, '?') ? '&' : '?') . 'timestamp=' . $ts . '&sign=' . urlencode($sign);
         }
         $text = (string)($message['title'] ?? '') . "\n" . (string)($message['content'] ?? '');

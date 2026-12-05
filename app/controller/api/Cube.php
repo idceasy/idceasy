@@ -29,7 +29,7 @@ class Cube extends Controller
         $sign = (string)$this->request->header('X-ICE-SIGN');
         if ($sign !== '') {
             if (abs(time() - (int)$timestamp) > 300) return $this->fail('签名已过期', 401);
-            if (!hash_equals(hash_hmac('sha256', $timestamp . $raw, $expected), $sign)) {
+            if (!hash_equals(hash_hmac('SHA256', $timestamp . $raw, $expected), $sign)) {
                 return $this->fail('签名错误', 401);
             }
         }

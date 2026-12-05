@@ -534,7 +534,7 @@ function encrypt_str(?string $plain): string
     if ($plain === null || $plain === '') return '';
     $iv = random_bytes(12);
     $tag = '';
-    $cipher = openssl_encrypt($plain, 'aes-256-gcm', hash('sha256', app_key(), true), OPENSSL_RAW_DATA, $iv, $tag);
+    $cipher = openssl_encrypt($plain, 'aes-256-gcm', hash('SHA256', app_key(), true), OPENSSL_RAW_DATA, $iv, $tag);
     if ($cipher === false) return $plain;
     return 'enc:' . base64_encode($iv . $tag . $cipher);
 }
@@ -548,7 +548,7 @@ function decrypt_str(?string $value): string
     $iv = substr($raw, 0, 12);
     $tag = substr($raw, 12, 16);
     $cipher = substr($raw, 28);
-    $plain = openssl_decrypt($cipher, 'aes-256-gcm', hash('sha256', app_key(), true), OPENSSL_RAW_DATA, $iv, $tag);
+    $plain = openssl_decrypt($cipher, 'aes-256-gcm', hash('SHA256', app_key(), true), OPENSSL_RAW_DATA, $iv, $tag);
     return $plain === false ? '' : $plain;
 }
 

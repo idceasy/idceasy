@@ -31,7 +31,7 @@ return new class extends \plugins\Integration {
         if ((string)$this->config('sign', '0') === '1') {
             $ts = (string)time();
             $headers[] = 'X-ICE-TIMESTAMP: ' . $ts;
-            $headers[] = 'X-ICE-SIGN: ' . hash_hmac('sha256', $ts . $payload, $key);
+            $headers[] = 'X-ICE-SIGN: ' . hash_hmac('SHA256', $ts . $payload, $key);
         }
         $res = $this->http('POST', $url, [], $headers, ['raw' => $payload, 'json' => true, 'timeout' => 30]);
         if ($res['error'] !== '') return ['ok' => false, 'error' => '网络错误：' . $res['error']];

@@ -32,7 +32,7 @@ return new class extends \plugins\Notification {
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $headers = ['Content-Type: application/json', 'X-ICE-EVENT: ' . $event];
         $secret = (string)$this->config('secret', '');
-        if ($secret !== '') $headers[] = 'X-ICE-SIGN: ' . hash_hmac('sha256', $payload, $secret);
+        if ($secret !== '') $headers[] = 'X-ICE-SIGN: ' . hash_hmac('SHA256', $payload, $secret);
         foreach (preg_split('/\r?\n/', (string)$this->config('headers', '')) as $line) {
             $line = trim($line);
             if ($line !== '' && str_contains($line, ':')) $headers[] = $line;
