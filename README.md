@@ -295,7 +295,7 @@ GNU Affero General Public License v3.0，见 [LICENSE](LICENSE)。
 
 如果您觉得 `idceasy` 对您有帮助，欢迎赞助支持本项目的持续开发与底层基建。
 
-👉 **[点击此处前往赞助页面](https://idceasy.site/sponsor.html)**
+👉 **[点击此处前往赞助页面](https://msf.org)**
 
 ---
 官网：[idceasy.site](https://idceasy.site)
