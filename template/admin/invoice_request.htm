@@ -1,0 +1,63 @@
+{include header}
+<div class="adm-head">
+  <div>
+    <h1>开票申请</h1>
+    <p>待处理 {$counts.pending} 条，已开具 {$counts.issued} 条，已驳回 {$counts.rejected} 条。</p>
+  </div>
+  <div class="flex">
+    <a class="btn {if $status == ''}btn-primary{/if} btn-sm" href="{admin_url('/invoice-requests')}">全部</a>
+    <a class="btn {if $status == 'pending'}btn-primary{/if} btn-sm" href="{admin_url('/invoice-requests', ['status' => 'pending'])}">待处理 {$counts.pending}</a>
+    <a class="btn {if $status == 'issued'}btn-primary{/if} btn-sm" href="{admin_url('/invoice-requests', ['status' => 'issued'])}">已开具</a>
+    <a class="btn {if $status == 'rejected'}btn-primary{/if} btn-sm" href="{admin_url('/invoice-requests', ['status' => 'rejected'])}">已驳回</a>
+  </div>
+</div>
+
+<div class="card" style="padding:0;overflow:hidden">
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th style="width:64px">ID</th><th>客户</th><th>发票抬头</th><th class="num">金额</th><th>关联账单</th><th>状态</th><th>申请时间</th><th class="actions">操作</th></tr>
+      </thead>
+      <tbody>
+        {loop $rows.data as $row}
+        <tr>
+          <td class="mono small">{$row.id}</td>
+          <td><div>{$row.user.name ?: $row.user.email}</div><div class="small muted">{$row.user.email}</div></td>
+          <td><div>{$row.title}</div><div class="small muted">{if $row.title_type == 'company'}企业{else}个人{/if}{if $row.tax_no} · {$row.tax_no}{/if}</div></td>
+          <td class="num">{money($row.amount)}</td>
+          <td class="small">{loop $row.invoices as $inv}<div class="mono">{$inv.invoice_no} <span class="muted">{money($inv.total)}</span></div>{/loop}</td>
+          <td><span class="badge {status_class($row.status)}">{status_text($row.status)}</span></td>
+          <td class="small muted">{date_format_str($row.created_at, 'Y-m-d H:i')}</td>
+          <td class="actions">
+            {if $row.status == 'pending'}
+            <details style="display:inline-block;text-align:left">
+              <summary class="small" style="cursor:pointer;color:var(--primary)">处理</summary>
+              <div class="action-pop">
+                <form method="post" action="{admin_url('/invoice-request/' . $row.id . '/issue')}">
+                  {csrf}
+                  <label class="small">发票号码</label>
+                  <input type="text" name="invoice_no" placeholder="电子发票号码" required>
+                  <label class="small mt-1">备注</label>
+                  <input type="text" name="reply" placeholder="可选">
+                  <button class="btn btn-primary btn-sm mt-1" type="submit">标记已开具</button>
+                </form>
+                <form method="post" action="{admin_url('/invoice-request/' . $row.id . '/reject')}" class="mt-1" data-confirm="确定驳回该开票申请？">
+                  {csrf}
+                  <input type="text" name="reply" placeholder="驳回原因" required>
+                  <button class="btn btn-danger btn-sm mt-1" type="submit">驳回</button>
+                </form>
+              </div>
+            </details>
+            {else}
+            <span class="small muted">{$row.invoice_no ?: $row.reply}</span>
+            {/if}
+          </td>
+        </tr>
+        {/loop}
+        {if !$rows.data}<tr><td colspan="8" class="empty">暂无开票申请</td></tr>{/if}
+      </tbody>
+    </table>
+  </div>
+</div>
+{:paginate_links($rows, $baseUrl)}
+{include footer}

@@ -40,6 +40,38 @@
     </div>
     <div>
       <div class="card">
+        <div class="card-title"><h3>实名认证</h3><span class="badge {status_class($client.verify_status)}">{verify_status_text($client.verify_status)}</span></div>
+        {if $verification}
+        <div class="kv small" style="grid-template-columns:90px 1fr;gap:6px 12px">
+          <span class="muted">主体</span><span>{$maskedVerifyName}（{if $verification.type == 'company'}企业{else}个人{/if}）</span>
+          <span class="muted">渠道</span><span>{$verification.driver}</span>
+          <span class="muted">提交时间</span><span>{date_format_str($verification.created_at, 'Y-m-d H:i')}</span>
+          {if $client.verify_expires_at}<span class="muted">有效期至</span><span>{date_format_str($client.verify_expires_at)}</span>{/if}
+        </div>
+        <div class="flex mt-2" style="flex-wrap:wrap">
+          <a class="btn btn-sm" href="{admin_url('/verification/' . $verification.id)}">查看资料</a>
+          {if $verification.status == 'pending'}
+          <form method="post" action="{admin_url('/client/' . $client.id . '/verify')}">
+            {csrf}<input type="hidden" name="action" value="approve">
+            <button class="btn btn-sm btn-primary" type="submit">人工通过</button>
+          </form>
+          {/if}
+          {if $client.verify_status == 'approved'}
+          <form method="post" action="{admin_url('/client/' . $client.id . '/verify')}" data-confirm="重置后客户需重新实名，确定继续？">
+            {csrf}<input type="hidden" name="action" value="reset">
+            <button class="btn btn-sm btn-danger" type="submit">重置认证</button>
+          </form>
+          {/if}
+        </div>
+        {else}
+        <p class="small muted" style="margin:0 0 10px">该客户尚未提交实名资料。</p>
+        <form method="post" action="{admin_url('/client/' . $client.id . '/verify')}" data-confirm="线下核验完成后可将该客户标记为已实名，确定继续？">
+          {csrf}<input type="hidden" name="action" value="approve">
+          <button class="btn btn-sm btn-primary" type="submit">人工标记已实名</button>
+        </form>
+        {/if}
+      </div>
+      <div class="card mt-2">
         <div class="card-title"><h3>调整余额</h3></div>
         <form method="post" action="{admin_url('/client/' . $client.id . '/balance')}">
           {csrf}

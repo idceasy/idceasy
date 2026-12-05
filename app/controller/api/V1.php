@@ -26,6 +26,19 @@ class V1 extends Controller
         $this->user = Db::table('user')->where('api_key', $key)->where('status', 1)->find();
         if (!$this->user) return $this->fail('API 密钥无效', 401);
 
+        $limit = (int)cfg('api_rate_limit', 120);
+        if ($limit > 0) {
+            $since = date('Y-m-d H:i:s', time() - 60);
+            $used = Db::table('api_log')->where('user_id', (int)$this->user['id'])
+                ->whereRaw('created_at >= ?', [$since])->count();
+            if ($used >= $limit) {
+                return Response::json([
+                    'ok' => false, 'error' => '请求过于频繁，请稍后再试',
+                    'limit' => $limit, 'retry_after' => 60,
+                ], 429)->header('Retry-After', '60');
+            }
+        }
+
         Db::table('api_log')->insert([
             'user_id' => (int)$this->user['id'], 'key_name' => 'v1', 'method' => $this->request->method(),
             'path' => 'api/v1/' . $action, 'ip' => client_ip(), 'created_at' => now(),

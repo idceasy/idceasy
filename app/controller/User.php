@@ -481,4 +481,136 @@ class User extends Front
         Db::table('user_address')->where(['id' => $this->request->int('id'), 'user_id' => $user['id']])->delete();
         return $this->success('已删除');
     }
+
+    /* ------------------------------------------------------------------
+     * 实名认证
+     * ------------------------------------------------------------------ */
+    public function verify(): Response
+    {
+        $user = $this->user();
+        $enabled = \app\service\Verification::enabled();
+        $redirect = (string)$this->request->param('redirect', '');
+        if ($redirect !== '' && (!str_starts_with($redirect, '/') || str_starts_with($redirect, '//'))) $redirect = '';
+
+        if ($enabled && $this->request->isPost()) {
+            $res = \app\service\Verification::submit((int)$user['id'], $this->request->post(), [
+                'id_front' => $this->request->file('id_front'),
+                'id_back' => $this->request->file('id_back'),
+                'license_img' => $this->request->file('license_img'),
+            ]);
+            if (empty($res['ok'])) return $this->error((string)($res['error'] ?? '提交失败'), url('/user/verify'));
+            current_user(true);
+            if (!empty($redirect)) return $this->success((string)($res['message'] ?? '资料已提交'), url($redirect));
+            return $this->success((string)($res['message'] ?? '资料已提交'), url('/user/verify'));
+        }
+
+        $status = \app\service\Verification::statusOf($user);
+        $latest = \app\service\Verification::latest((int)$user['id']);
+        $driverId = \app\service\Verification::driverId();
+        $driverInfo = \think\Plugin::discover('verification')[$driverId] ?? null;
+        $driverConfig = \think\Plugin::config('verification', $driverId);
+        $notice = trim((string)cfg('verify_notice', (string)($driverConfig['notice'] ?? '')));
+        $logs = $latest ? Db::table('verification_log')->where('verification_id', (int)$latest['id'])->order('id', 'desc')->limit(10)->select() : [];
+        $canCompany = (string)cfg('verify_allow_company', '1') === '1';
+        $expireDays = (int)cfg('verify_expire_days', 0);
+        $svc = \app\service\Verification::class;
+        $maskedName = $svc::maskName((string)($user['verify_name'] ?? ''));
+        $maskedLatest = '';
+        if ($latest) {
+            $maskedLatest = $latest['type'] === 'company'
+                ? $svc::maskCompany((string)$latest['company_name'])
+                : $svc::maskName((string)$latest['real_name']);
+        }
+        return $this->view('user/verify', compact(
+            'user', 'enabled', 'status', 'latest', 'driverId', 'driverInfo', 'notice', 'logs',
+            'canCompany', 'expireDays', 'redirect', 'maskedName', 'maskedLatest'
+        ));
+    }
+
+    /** 客户查看自己提交的证件图片 */
+    public function kyc(int $id, string $side): Response
+    {
+        $user = $this->user();
+        $record = Db::table('verification')->where(['id' => $id, 'user_id' => $user['id']])->find();
+        if (!$record) return \think\Response::text('not found', 404);
+        $map = ['front' => 'id_front', 'back' => 'id_back', 'license' => 'license_img'];
+        $key = $map[$side] ?? '';
+        if ($key === '' || empty($record[$key])) return \think\Response::text('not found', 404);
+        $read = \app\service\Upload::kycRead((string)$record[$key]);
+        if (empty($read['ok'])) return \think\Response::text((string)($read['error'] ?? 'not found'), 404);
+        return new \think\Response((string)file_get_contents((string)$read['file']), 200, [
+            'Content-Type' => (string)$read['mime'],
+            'Cache-Control' => 'private, max-age=60, no-transform',
+            'Content-Disposition' => 'inline; filename="kyc-' . $id . '-' . $side . '"',
+        ]);
+    }
+
+    /* ------------------------------------------------------------------
+     * 发票申请
+     * ------------------------------------------------------------------ */
+    public function invoices(): Response
+    {
+        $user = $this->user();
+        $requests = Db::table('invoice_request')->where('user_id', $user['id'])->order('id', 'desc')->limit(50)->select();
+        $invoices = Db::table('invoice')->where('user_id', $user['id'])->where('status', 'paid')
+            ->order('id', 'desc')->limit(100)->select();
+        $requested = [];
+        foreach ($requests as $r) {
+            foreach (array_filter(explode(',', (string)$r['invoice_ids'])) as $iid) $requested[(int)$iid] = true;
+        }
+        $available = [];
+        foreach ($invoices as $inv) {
+            if (!isset($requested[(int)$inv['id']])) $available[] = $inv;
+        }
+        return $this->view('user/invoices', compact('requests', 'available'));
+    }
+
+    public function invoiceRequest(): Response
+    {
+        $user = $this->user();
+        if (!$this->request->isPost()) return $this->redirect(url('/user/invoices'));
+        $ids = array_values(array_unique(array_map('intval', (array)$this->request->param('invoice_ids', []))));
+        if (!$ids) return $this->error('请选择需要开票的账单');
+        $titleType = (string)$this->request->param('title_type', 'personal') === 'company' ? 'company' : 'personal';
+        $title = trim((string)$this->request->param('title'));
+        $taxNo = strtoupper(trim((string)$this->request->param('tax_no')));
+        $email = trim((string)$this->request->param('email', $user['email']));
+        if ($title === '') return $this->error('请填写发票抬头');
+        if ($titleType === 'company' && !preg_match('/^[0-9A-Z]{15,20}$/', $taxNo)) return $this->error('请填写正确的纳税人识别号');
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return $this->error('请填写接收发票的邮箱');
+
+        $sum = 0.0;
+        foreach ($ids as $id) {
+            $inv = Db::table('invoice')->where(['id' => $id, 'user_id' => $user['id']])->find();
+            if (!$inv || $inv['status'] !== 'paid') return $this->error('账单 #' . $id . ' 不可开票');
+            $exists = Db::table('invoice_request')->where('user_id', $user['id'])
+                ->whereIn('status', ['pending', 'issued'])->whereRaw("invoice_ids LIKE ?", ['%,' . $id . ',%'])->exists();
+            if ($exists) return $this->error('账单 #' . $id . ' 已申请过发票');
+            $sum += ((float)$inv['paid'] > 0 ? (float)$inv['paid'] : (float)$inv['total']);
+        }
+        $sum = round($sum, 2);
+        if ($sum <= 0) return $this->error('可开票金额为 0');
+        $id = Db::table('invoice_request')->insert([
+            'user_id' => $user['id'], 'invoice_ids' => ',' . implode(',', $ids) . ',',
+            'amount' => $sum, 'title_type' => $titleType, 'title' => mb_substr($title, 0, 150),
+            'tax_no' => $taxNo, 'bank_name' => trim((string)$this->request->param('bank_name')),
+            'bank_account' => trim((string)$this->request->param('bank_account')),
+            'address' => trim((string)$this->request->param('address')),
+            'phone' => trim((string)$this->request->param('phone')),
+            'email' => $email, 'remark' => mb_substr(trim((string)$this->request->param('remark')), 0, 250),
+            'status' => 'pending', 'invoice_no' => '', 'reply' => '', 'admin_id' => 0,
+            'issued_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        try {
+            notify_event('invoice.requested', ['request_id' => $id, 'user_id' => $user['id'], 'amount' => $sum], [
+                'title' => '新的开票申请',
+                'content' => $user['email'] . ' 申请开票 ' . money($sum) . '（' . $title . '）',
+                'url' => abs_url('/admin/invoice-requests'),
+                'admin' => true,
+                'user' => $user,
+            ]);
+        } catch (\Throwable $e) {
+        }
+        return $this->success('开票申请已提交，我们会在 3 个工作日内处理', url('/user/invoices'));
+    }
 }

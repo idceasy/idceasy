@@ -26,6 +26,13 @@ class Dashboard extends Base
             'domains'       => Db::table('domain')->where('status', 'active')->count(),
             'pending_orders'=> Db::table('order')->whereIn('status', ['paid', 'pending'])->count(),
         ];
+        try {
+            $stats['verify_pending'] = Db::table('verification')->where('status', 'pending')->count();
+            $stats['invoice_pending'] = Db::table('invoice_request')->where('status', 'pending')->count();
+        } catch (\Throwable $e) {
+            $stats['verify_pending'] = 0;
+            $stats['invoice_pending'] = 0;
+        }
 
         $rows = Db::select('SELECT DATE_FORMAT(created_at, "%Y-%m") AS m, SUM(amount) AS s FROM '
             . Db::prefix() . 'transaction WHERE status = "success" AND amount > 0 AND invoice_id > 0'

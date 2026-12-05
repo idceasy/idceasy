@@ -25,6 +25,10 @@ class Notifications
         'ticket.created' => '新工单',
         'ticket.replied' => '工单回复',
         'user.registered' => '新客户注册',
+        'user.verify_submitted' => '实名资料待审核',
+        'user.verified' => '实名认证通过',
+        'user.verify_rejected' => '实名认证驳回',
+        'invoice.requested' => '开票申请',
         'supplier.error' => '上游调用失败',
     ];
 

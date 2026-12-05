@@ -74,7 +74,13 @@ class Client extends Base
         $tickets = Db::table('ticket')->where('user_id', $id)->order('id', 'desc')->limit(20)->select();
         $transactions = Db::table('transaction')->where('user_id', $id)->order('id', 'desc')->limit(20)->select();
         $logs = Db::table('user_login_log')->where('user_id', $id)->order('id', 'desc')->limit(10)->select();
-        return $this->view('client', compact('client', 'hosts', 'domains', 'invoices', 'orders', 'tickets', 'transactions', 'logs'));
+        $verification = \app\service\Verification::latest($id);
+        $maskedVerifyName = $verification
+            ? ($verification['type'] === 'company'
+                ? \app\service\Verification::maskCompany((string)$verification['company_name'])
+                : \app\service\Verification::maskName((string)$verification['real_name']))
+            : '';
+        return $this->view('client', compact('client', 'hosts', 'domains', 'invoices', 'orders', 'tickets', 'transactions', 'logs', 'verification', 'maskedVerifyName'));
     }
 
     public function create(): Response
@@ -164,5 +170,57 @@ class Client extends Base
         Session::set('uid', (int)$client['id']);
         $this->logAction('代登录客户', ['user_id' => $id]);
         return $this->redirect(url('/user'));
+    }
+
+    /** 管理员人工核验实名：通过 / 驳回 / 重置 */
+    public function verify(int $id): Response
+    {
+        if (!$this->request->isPost()) return $this->redirect(admin_url('/client/' . $id));
+        $client = Db::table('user')->where('id', $id)->find();
+        if (!$client) return $this->error('客户不存在');
+        $action = (string)$this->request->param('action', 'approve');
+        $svc = \app\service\Verification::class;
+        $latest = $svc::latest($id);
+        $adminId = (int)(current_admin()['id'] ?? 0);
+
+        if ($action === 'approve') {
+            if ($latest && (string)$latest['status'] !== 'approved') {
+                $res = $svc::approve((int)$latest['id'], $adminId, '管理员人工核验通过');
+                if (empty($res['ok'])) return $this->error((string)($res['error'] ?? '操作失败'));
+            } elseif (!$latest) {
+                $vid = Db::table('verification')->insert([
+                    'user_id' => $id, 'type' => 'personal', 'real_name' => (string)($client['name'] ?: $client['email']),
+                    'id_type' => 'manual', 'id_number' => '', 'driver' => 'manual', 'status' => 'approved',
+                    'message' => '管理员线下核验通过', 'reviewed_by' => $adminId, 'reviewed_at' => now(),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $svc::log($vid, $id, 'approved', ['admin_id' => $adminId, 'offline' => true]);
+                $svc::syncUser($id);
+            }
+            $this->logAction('人工通过实名', ['user_id' => $id]);
+            return $this->success('已标记为实名通过', admin_url('/client/' . $id));
+        }
+
+        if ($action === 'reset') {
+            Db::table('user')->where('id', $id)->update([
+                'verify_status' => 'none', 'verify_type' => '', 'verify_name' => '',
+                'verify_at' => null, 'verify_expires_at' => null, 'updated_at' => now(),
+            ]);
+            if ($latest) {
+                Db::table('verification')->where('id', $latest['id'])->update(['status' => 'expired', 'updated_at' => now()]);
+                $svc::log((int)$latest['id'], $id, 'reset', ['admin_id' => $adminId]);
+            }
+            $this->logAction('重置实名状态', ['user_id' => $id]);
+            return $this->success('实名状态已重置', admin_url('/client/' . $id));
+        }
+
+        if ($action === 'reject') {
+            if (!$latest) return $this->error('该客户没有实名记录，无需驳回');
+            $res = $svc::reject((int)$latest['id'], $adminId, (string)$this->request->param('message', '资料不符合要求'));
+            if (empty($res['ok'])) return $this->error((string)($res['error'] ?? '操作失败'));
+            $this->logAction('驳回实名', ['user_id' => $id]);
+            return $this->success('已驳回实名申请', admin_url('/client/' . $id));
+        }
+        return $this->error('未知操作');
     }
 }

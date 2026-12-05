@@ -139,7 +139,7 @@ class View
         }, $html);
 
         // 函数调用 {money($x)}
-        $allowed = 'url|asset|cfg|money|e|date|number_format|count|round|floor|ceil|strtoupper|strtolower|ucfirst|substr|nl2br|implode|in_array|empty|isset|max|min|abs|intval|floatval|json_encode|htmlspecialchars|str_replace|trim|sprintf|time|format_bytes|cycle_text|status_text|first_char|mask_email|http_build_query|paginate_links|abs_url|admin_url|option_label|strtotime|number_format|arr_get|strip_tags|mb_substr|date_format_str|widget|plugin_assets|csrf_field|custom_fields_html|custom_field_value|can|current_user|current_admin|convert_currency|base_currency|cycle_months|format_date|csv_export';
+        $allowed = 'url|asset|cfg|money|e|date|number_format|count|round|floor|ceil|strtoupper|strtolower|ucfirst|substr|nl2br|implode|in_array|empty|isset|max|min|abs|intval|floatval|json_encode|htmlspecialchars|str_replace|trim|sprintf|time|format_bytes|cycle_text|status_text|first_char|mask_email|http_build_query|paginate_links|abs_url|admin_url|option_label|strtotime|number_format|arr_get|strip_tags|mb_substr|date_format_str|widget|plugin_assets|csrf_field|custom_fields_html|custom_field_value|can|current_user|current_admin|convert_currency|base_currency|cycle_months|format_date|csv_export|attachment_url|attachment_name|credit_available|icon|verify_status_text';
         $html = preg_replace_callback('/\{(' . $allowed . ')\(([^{}]*)\)\}/', function ($m) {
             return '<?= e(' . $m[1] . '(' . self::expr($m[2]) . ')) ?>';
         }, $html);

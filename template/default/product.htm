@@ -5,7 +5,7 @@
       <a href="{url('/')}">首页</a> / <a href="{url('/products')}">产品</a>
       {if $group} / <a href="{url('/products', ['group' => $group.id])}">{$group.name}</a>{/if} / {$product.name}
     </div>
-    <div class="grid" style="grid-template-columns:1.5fr 1fr;align-items:start;gap:28px">
+    <div class="grid product-layout">
       <div>
         <div class="card">
           <span class="eyebrow">{$group.name}</span>

@@ -12,6 +12,7 @@
  *   server        主机 / 服务器模块
  *   integration   财务 / 面板双向对接
  *   notification  通知渠道（短信、Telegram、飞书、钉钉、Webhook...）
+ *   verification  实名认证渠道（人工审核、身份证校验、云市场核验...）
  *   widget        前台挂件 / 区块
  *   report        后台报表
  *   addon         钩子扩展（可注册路由、后台页面、菜单、挂件、过滤器）
@@ -22,7 +23,7 @@ namespace think;
 
 class Plugin
 {
-    public const TYPES = ['registrar', 'gateway', 'server', 'integration', 'notification', 'widget', 'report', 'addon'];
+    public const TYPES = ['registrar', 'gateway', 'server', 'integration', 'notification', 'verification', 'widget', 'report', 'addon'];
 
     /** 内置事件目录（供后台与文档展示，插件可自由新增事件） */
     public const EVENTS = [
@@ -31,6 +32,10 @@ class Plugin
         'nav.menu' => '前台导航（过滤器）',
         'admin.menu' => '后台菜单（过滤器）',
         'user.registered' => '客户注册',
+        'user.verify_submitted' => '客户提交实名认证',
+        'user.verified' => '实名认证通过',
+        'user.verify_rejected' => '实名认证驳回',
+        'user.verify_expired' => '实名认证过期',
         'user.login' => '客户登录',
         'user.logout' => '客户退出',
         'user.updated' => '客户资料更新',

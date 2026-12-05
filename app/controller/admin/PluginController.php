@@ -17,7 +17,8 @@ class PluginController extends Base
         $types = [
             'registrar' => '域名注册商', 'gateway' => '支付网关',
             'server' => '服务器 / 主机模块', 'integration' => '对接（财务 / 面板）',
-            'notification' => '通知渠道', 'widget' => '前台挂件', 'report' => '后台报表',
+            'notification' => '通知渠道', 'verification' => '实名认证渠道',
+            'widget' => '前台挂件', 'report' => '后台报表',
             'addon' => '扩展插件（钩子 / 路由 / 页面）',
         ];
         $data = array_fill_keys(array_keys($types), []);

@@ -77,6 +77,8 @@ class Setting extends Base
         foreach ((array)glob(BASE_PATH . '/template/*', GLOB_ONLYDIR) as $dir) $themes[basename($dir)] = basename($dir);
         $registrars = [];
         foreach (Plugin::discover('registrar') as $id => $info) $registrars[$id] = $info['title'] ?? $id;
+        $verifiers = [];
+        foreach (Plugin::discover('verification') as $id => $info) $verifiers[$id] = $info['title'] ?? $id;
         $currencies = array_column(Db::table('currency')->select(), 'code', 'code');
 
         return [
@@ -124,6 +126,9 @@ class Setting extends Base
                 ['name' => 'affiliate_enabled', 'label' => '启用联盟推广', 'type' => 'checkbox'],
                 ['name' => 'affiliate_rate', 'label' => '默认佣金比例（%）', 'type' => 'number'],
                 ['name' => 'ticket_auto_close_days', 'label' => '工单自动关闭（天）', 'type' => 'number'],
+                ['name' => 'invoice_company', 'label' => '开票方名称', 'type' => 'text', 'help' => '显示在开票申请页，告诉客户由谁开票'],
+                ['name' => 'invoice_tax_no', 'label' => '开票方税号', 'type' => 'text'],
+                ['name' => 'invoice_note', 'label' => '开票说明', 'type' => 'textarea', 'help' => '如：电子普票 3 个工作日内发送至邮箱'],
             ]],
             'domain' => ['title' => '域名设置', 'icon' => 'globe', 'fields' => [
                 ['name' => 'domain_default_registrar', 'label' => '默认注册商', 'type' => 'select', 'options' => $registrars,
@@ -148,8 +153,25 @@ class Setting extends Base
                 ['name' => 'ticket_attachment_enabled', 'label' => '允许工单附件', 'type' => 'checkbox'],
                 ['name' => 'ticket_attachment_size', 'label' => '附件大小上限（MB）', 'type' => 'number'],
             ]],
+            'verify' => ['title' => '实名认证', 'icon' => 'shield-check', 'fields' => [
+                ['name' => 'verify_enabled', 'label' => '启用实名认证', 'type' => 'checkbox',
+                 'help' => '关闭后客户无需实名即可下单；已提交的资料与审核记录会保留。'],
+                ['name' => 'verify_driver', 'label' => '认证渠道', 'type' => 'select', 'options' => $verifiers,
+                 'help' => '渠道插件在「插件 - 实名认证渠道」中配置与测试。未启用渠道时回退为人工审核。'],
+                ['name' => 'verify_require_order', 'label' => '购买服务前必须实名', 'type' => 'checkbox'],
+                ['name' => 'verify_require_domain', 'label' => '注册/转入域名前必须实名', 'type' => 'checkbox',
+                 'help' => '域名实名是国家域名主管机构的强制要求，建议开启。'],
+                ['name' => 'verify_allow_company', 'label' => '允许企业实名', 'type' => 'checkbox'],
+                ['name' => 'verify_expire_days', 'label' => '认证有效期（天）', 'type' => 'number',
+                 'help' => '0 表示长期有效；设置后到期会自动标记为已过期，需重新认证。'],
+                ['name' => 'verify_max_size', 'label' => '证件图片上限（MB）', 'type' => 'number'],
+                ['name' => 'verify_notice', 'label' => '认证页说明', 'type' => 'textarea',
+                 'help' => '展示在客户提交页顶部，可说明审核时限与资料要求。'],
+            ]],
             'security' => ['title' => '安全设置', 'icon' => 'shield', 'fields' => [
                 ['name' => 'password_min_length', 'label' => '密码最小长度', 'type' => 'number'],
+                ['name' => 'login_max_attempts', 'label' => '登录失败上限', 'type' => 'number', 'help' => '同一账户或 IP 在锁定时段内允许的失败次数'],
+                ['name' => 'login_lock_minutes', 'label' => '锁定时长（分钟）', 'type' => 'number'],
                 ['name' => 'admin_login_notify', 'label' => '管理员异地登录提醒', 'type' => 'checkbox', 'help' => '需配置通知渠道或邮件'],
                 ['name' => 'force_https', 'label' => '强制 HTTPS', 'type' => 'checkbox', 'help' => '开启后 HTTP 请求会跳转到 HTTPS，请确保证书已配置'],
             ]],

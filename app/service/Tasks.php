@@ -22,6 +22,7 @@ class Tasks
             'supplier_products' => ['title' => '同步货源产品', 'desc' => '对开启自动同步的货源拉取产品并更新售价'],
             'supplier_services' => ['title' => '同步货源服务', 'desc' => '从上游同步服务状态与到期时间'],
             'cancel_requests' => ['title' => '处理到期取消', 'desc' => '对到达取消日期的服务执行上游终止'],
+            'verify_expire' => ['title' => '实名到期处理', 'desc' => '把超过有效期的实名认证标记为已过期'],
             'cleanup' => ['title' => '清理历史日志', 'desc' => '删除 90 天前的邮件/API 日志与 180 天前的任务日志'],
             'hook' => ['title' => '触发插件定时钩子', 'desc' => '执行 addon 插件的 cron.run 钩子'],
         ];
@@ -157,15 +158,19 @@ class Tasks
                     ->whereRaw('last_reply_at < ?', [date('Y-m-d H:i:s', strtotime('-' . $days . ' days'))])
                     ->update(['status' => 'closed']);
                 return '关闭闲置工单 ' . $n . ' 个';
+            case 'verify_expire':
+                return '实名到期 ' . \app\service\Verification::expireOutdated() . ' 个';
             case 'cleanup':
                 $e = Db::table('email_log')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-90 days'))])->delete();
                 $a = Db::table('api_log')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-90 days'))])->delete();
                 $c = Db::table('cron_log')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-180 days'))])->delete();
                 $n = 0;
                 $s = 0;
+                $l = 0;
                 try { $n = Db::table('notification_log')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-90 days'))])->delete(); } catch (\Throwable $ex) {}
                 try { $s = Db::table('supplier_log')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-180 days'))])->delete(); } catch (\Throwable $ex) {}
-                return '清理日志：邮件 ' . $e . '、API ' . $a . '、任务 ' . $c . '、通知 ' . $n . '、货源 ' . $s;
+                try { $l = Db::table('login_attempt')->whereRaw('created_at < ?', [date('Y-m-d H:i:s', strtotime('-30 days'))])->delete(); } catch (\Throwable $ex) {}
+                return '清理日志：邮件 ' . $e . '、API ' . $a . '、任务 ' . $c . '、通知 ' . $n . '、货源 ' . $s . '、登录 ' . $l;
             case 'hook':
                 Plugin::hook('cron.run', ['time' => now()]);
                 return '插件定时钩子已触发';

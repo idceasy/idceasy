@@ -15,9 +15,18 @@ idceasy 把客户、产品、订单、账单、域名、主机、工单、插件
 - 产品分组、产品、计费周期（月/季/半年/年/两年/三年）、设置费、可配置选项、库存
 - 购物车、优惠码、税费规则、多货币、订单、账单、部分付款、余额、信用额度
 - 余额充值（在线支付自动到账）、手动入账、在线退款（退回余额）、交易流水、支付日志
+- 信用额度月结：授信范围内挂账，余额可为负，充值自动抵扣
 - 自动续费账单、逾期暂停、长期欠费终止、域名到期标记
 - 联盟推广：专属链接、注册归因、订单佣金、佣金记录
 - 经营报表：月度收入、订单状态、支付渠道、热销产品、客户消费排行
+
+**实名与财务合规**
+
+- 实名认证插件化：人工审核 / 本地身份证校验 / 云市场 AppCode 核验
+- 个人与企业实名，证件照片私有存储、后台鉴权查看、证件号 AES-256-GCM 加密
+- 审核工作流：提交、驳回、通过、上游复查、到期失效，全程留痕
+- 下单与域名注册可分别强制实名（API 下单同样受控）
+- 发票申请：多账单合并开票、抬头与税号、开票队列、开具后邮件通知
 
 **域名**
 
@@ -27,6 +36,7 @@ idceasy 把客户、产品、订单、账单、域名、主机、工单、插件
 - 实时查询、注册、续费、转入、EPP、NS 修改、转移锁、隐私保护、状态同步
 - TLD 独立定价、溢价域名提示、到期提醒与自动续费账单
 - 详细设计见 [docs/DOMAIN.md](docs/DOMAIN.md)
+- 系统审视、缺陷修复与 2.1 改进说明见 [docs/AUDIT.md](docs/AUDIT.md)
 
 **主机与服务器**
 
@@ -40,6 +50,7 @@ idceasy 把客户、产品、订单、账单、域名、主机、工单、插件
 - 公告、单页、知识库分类/文章、下载中心、联系表单
 - 原生 SMTP（SSL / STARTTLS / AUTH LOGIN）、邮件模板、队列、发送日志
 - 前台全部为 `.htm` 模板，后台可在线编辑、备份、切换主题
+- 前台与后台均为响应式控制台界面，内联 SVG 图标，无外部 CDN 依赖
 
 **开放与集成**
 
@@ -91,6 +102,8 @@ chown -R www-data:www-data /var/www/idceasy
 chmod -R 755 /var/www/idceasy
 chmod -R 775 /var/www/idceasy/{config,data,template,plugins}
 ```
+
+实名证件图片写入 `data/uploads/kyc`，该目录需要对 PHP 进程可写；`data/` 已禁止 Web 直接访问，图片由后台鉴权路由读取。
 
 ---
 
@@ -168,6 +181,8 @@ idceasy/
 | `gateway` | 支付网关 | `plugins\Gateway` |
 | `server` | 主机/服务器开通 | `plugins\Server` |
 | `integration` | 财务 / 面板双向对接 | `plugins\Integration` |
+| `notification` | 通知渠道（短信 / IM / Webhook） | `plugins\Notification` |
+| `verification` | 实名认证渠道 | `plugins\Verification` |
 | `addon` | 钩子扩展 | 返回数组 |
 
 完整规范、方法契约、示例代码与钩子列表见 **[PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md)**。
@@ -222,6 +237,7 @@ idceasy/
 | `expire` | 标记过期域名 |
 | `mail` | 发送邮件队列 |
 | `domain_sync` | 从注册商同步状态 |
+| `verify_expire` | 实名认证到期失效 |
 | `ticket_close` | 关闭闲置工单 |
 | `cleanup` | 清理历史日志 |
 | `hook` | 触发 addon 的 `cron.run` |
@@ -233,9 +249,11 @@ idceasy/
 ## 安全
 
 - PDO 预处理，全部查询参数绑定
-- 密码 `password_hash()`（bcrypt），登录失败计数
-- 表单 CSRF Token，输出默认转义
+- 密码 `password_hash()`（bcrypt），登录失败按账户 + IP 落库锁定
+- 表单 CSRF Token，输出默认转义，跳转目标校验同源
 - 服务器/主机密码 AES-256-GCM 加密存储（`app_key`）
+- 实名证件照片存放于 `data/uploads/kyc`（Web 不可访问），后台鉴权读取；证件号加密存储
+- 开放 API 按用户每分钟限流（`api_rate_limit`）
 - 目录级 `.htaccess` 与 Nginx 规则禁止访问配置、数据与内核
 - 后台角色权限：`*`、`client.*`、`invoice.view` 等
 - 建议：全站 HTTPS、定期备份、删除 `install.php`、关闭 `IDCEASY_DEBUG`

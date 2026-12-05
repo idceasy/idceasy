@@ -3,50 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{if !empty($title)}{$title} - {/if}管理后台</title>
+<meta name="robots" content="noindex,nofollow">
+<title>{if !empty($title)}{$title} · {/if}管理后台 · {$siteName}</title>
 <link rel="stylesheet" href="{asset('css/admin.css')}">
 {:plugin_assets('front', 'css')}
 </head>
 <body>
 <div class="admin">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="side-brand">
-      <span class="mark">i</span>
-      <span>{$siteName}<small>ADMIN CONSOLE</small></span>
+      <span class="mark">{if cfg('site_logo')}<img src="{:cfg('site_logo')}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:8px">{else}i{/if}</span>
+      <span class="side-brand-text">{$siteName}<small>OPERATIONS CONSOLE</small></span>
     </div>
-    {loop admin_menu() as $group}
-      {if $group.items}
-      <div class="side-group">{$group.title}</div>
-      <nav class="side-nav">
-        {loop $group.items as $item}
-        {if can($item.perm)}
-        <a href="{$item.url}" {if !empty($item.target)}target="{$item.target}"{/if}>{$item.title}</a>
+
+    <div class="side-search">
+      <span class="side-search-icon">{:icon('search', 15)}</span>
+      <input type="text" id="menuFilter" placeholder="筛选菜单…" autocomplete="off">
+    </div>
+
+    <div class="side-scroll">
+      {loop admin_menu() as $group}
+        {if $group.items}
+        <div class="side-group">{$group.title}</div>
+        <nav class="side-nav">
+          {loop $group.items as $item}
+          {if can($item.perm)}
+          <a href="{$item.url}" {if !empty($item.target)}target="{$item.target}"{/if} title="{$item.title}">
+            {:icon($item.icon, 16)}
+            <span>{$item.title}</span>
+            {if !empty($item.badge)}<em class="side-badge">{$item.badge}</em>{/if}
+          </a>
+          {/if}
+          {/loop}
+        </nav>
         {/if}
-        {/loop}
-      </nav>
-      {/if}
-    {/loop}
-    <div class="side-group">账户</div>
-    <nav class="side-nav">
-      <a href="{url('/')}" target="_blank">查看前台</a>
-      <a href="{admin_url('/logout')}">退出登录</a>
-    </nav>
+      {/loop}
+    </div>
+
+    <div class="side-foot">
+      <a href="{url('/')}" target="_blank" rel="noopener">{:icon('external', 14)}<span>查看前台</span></a>
+      <a href="{admin_url('/logout')}">{:icon('arrow-right', 14)}<span>退出登录</span></a>
+      <div class="side-version">v{:cfg('schema_version', '2.1.0')} · PHP {:phpversion()}</div>
+    </div>
   </aside>
 
-  <div>
-    <div class="topbar">
+  <div class="admin-main">
+    <header class="topbar">
       <div class="topbar-left">
-        <button class="btn btn-sm" type="button" data-sidebar-toggle style="display:none" id="sidebarBtn">菜单</button>
-        <span class="crumb">{if !empty($title)}{$title}{else}管理后台{/if}</span>
+        <button class="icon-btn" type="button" data-sidebar-toggle id="sidebarBtn" aria-label="菜单">{:icon('list', 18)}</button>
+        <div class="crumb">
+          <span class="crumb-root">控制台</span>
+          {if !empty($title)}<span class="crumb-sep">/</span><span class="crumb-current">{$title}</span>{/if}
+        </div>
       </div>
       <div class="topbar-right">
-        <a class="small" href="{url('/')}" target="_blank">前台</a>
-        <span class="muted">|</span>
-        <div class="avatar">{first_char($admin.name ?: $admin.username)}</div>
-        <span>{$admin.name ?: $admin.username}</span>
-        <a class="small" href="{admin_url('/logout')}">退出</a>
+        <a class="topbar-link" href="{url('/')}" target="_blank" rel="noopener">前台预览</a>
+        <a class="topbar-link" href="{admin_url('/tickets')}">工单</a>
+        <span class="topbar-sep"></span>
+        <a class="topbar-user" href="{admin_url('/settings?tab=account')}">
+          <span class="avatar">{first_char($admin.name ?: $admin.username)}</span>
+          <span class="topbar-user-text">
+            <strong>{$admin.name ?: $admin.username}</strong>
+            <small>{if $admin.totp_enabled}两步验证已开启{else}未开启两步验证{/if}</small>
+          </span>
+        </a>
+        <a class="icon-btn" href="{admin_url('/logout')}" title="退出登录">{:icon('arrow-right', 17)}</a>
       </div>
-    </div>
+    </header>
     <div class="adm-content">
     {if !empty($flashOk)}<div class="alert ok">{$flashOk}</div>{/if}
     {if !empty($flashErr)}<div class="alert error">{$flashErr}</div>{/if}

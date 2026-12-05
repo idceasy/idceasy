@@ -50,4 +50,48 @@ class Upload
         if (!@move_uploaded_file($file['tmp_name'], $target)) return ['ok' => false, 'error' => '无法保存附件'];
         return ['ok' => true, 'path' => 'uploads/tickets/' . $name, 'name' => mb_substr($original, 0, 120)];
     }
+
+    /**
+     * 实名认证证件照片（仅图片，且必须能被解析为图片）
+     * 存放在 data/uploads/kyc（Web 不可直接访问），由后台鉴权路由读取。
+     */
+    public static function kyc(?array $file, string $kind = ''): array
+    {
+        if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return ['ok' => true, 'path' => ''];
+        }
+        if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) return ['ok' => false, 'error' => '上传失败，错误码 ' . $file['error']];
+        $maxMb = max(1, (int)cfg('verify_max_size', 5));
+        if (($file['size'] ?? 0) > $maxMb * 1024 * 1024) return ['ok' => false, 'error' => '图片不能超过 ' . $maxMb . 'MB'];
+        if (($file['size'] ?? 0) < 1024) return ['ok' => false, 'error' => '图片文件无效'];
+        $info = @getimagesize((string)$file['tmp_name']);
+        if (!$info) return ['ok' => false, 'error' => '请上传 JPG / PNG / WebP 格式的图片'];
+        $mime = strtolower((string)($info['mime'] ?? ''));
+        $map = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+        if (!isset($map[$mime])) return ['ok' => false, 'error' => '仅支持 JPG / PNG / WebP 图片'];
+        $ext = $map[$mime];
+        $dir = DATA_PATH . '/uploads/kyc/' . date('Ym');
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return ['ok' => false, 'error' => '无法创建上传目录'];
+        $name = date('Ym') . '/' . preg_replace('/[^a-z0-9_]/', '', $kind) . '-' . bin2hex(random_bytes(10)) . '.' . $ext;
+        $target = DATA_PATH . '/uploads/kyc/' . $name;
+        if (!@move_uploaded_file((string)$file['tmp_name'], $target)) {
+            return ['ok' => false, 'error' => '无法保存图片'];
+        }
+        @chmod($target, 0600);
+        return ['ok' => true, 'path' => 'kyc/' . $name];
+    }
+
+    /** 读取证件图片（仅限鉴权后调用） */
+    public static function kycRead(string $path): array
+    {
+        $path = ltrim(str_replace('\\', '/', $path), '/');
+        if ($path === '' || str_contains($path, '..') || !str_starts_with($path, 'kyc/')) {
+            return ['ok' => false, 'error' => '路径无效'];
+        }
+        $file = DATA_PATH . '/uploads/' . $path;
+        if (!is_file($file)) return ['ok' => false, 'error' => '文件不存在'];
+        $info = @getimagesize($file);
+        if (!$info) return ['ok' => false, 'error' => '文件损坏'];
+        return ['ok' => true, 'file' => $file, 'mime' => (string)$info['mime']];
+    }
 }

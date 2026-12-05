@@ -36,7 +36,7 @@
         <a class="btn btn-primary" href="{url('/products')}">浏览产品</a>
       </div>
       {/if}
-      {paginate_links($list, url('/user/services'))}
+      {:paginate_links($list, url('/user/services'))}
     </main>
   </div>
 </div>

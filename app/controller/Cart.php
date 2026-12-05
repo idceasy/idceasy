@@ -144,7 +144,17 @@ class Cart extends Front
         }
         $total = round(max(0, $subtotal - $discount + $tax), 2);
 
+        $hasDomain = false;
+        foreach ($items as $it) {
+            if (in_array((string)($it['type'] ?? ''), ['domain', 'transfer'], true)) { $hasDomain = true; break; }
+            if (($it['product']['type'] ?? '') === 'domain') { $hasDomain = true; break; }
+        }
+        $verifyBlocked = \app\service\Verification::guard($hasDomain ? 'domain' : 'order', $user);
+
         if ($this->request->isPost()) {
+            if ($verifyBlocked !== '') {
+                return $this->error($verifyBlocked, url('/user/verify', ['redirect' => '/checkout']));
+            }
             if (!$this->request->bool('agree')) return $this->error('请阅读并同意服务条款');
             try {
                 \app\service\CustomFields::save('client', (int)$user['id'], (array)$this->request->param('cf', []));
@@ -170,7 +180,7 @@ class Cart extends Front
             Session::forget('cart_coupon');
             return $this->redirect(url('/invoice/' . $result['invoice_id'] . '/pay'));
         }
-        return $this->view('checkout', compact('items', 'subtotal', 'optionInfo', 'discount', 'tax', 'total', 'coupon'));
+        return $this->view('checkout', compact('items', 'subtotal', 'optionInfo', 'discount', 'tax', 'total', 'coupon', 'verifyBlocked', 'hasDomain'));
     }
 
     /** @return array [items, subtotal, optionInfo] */

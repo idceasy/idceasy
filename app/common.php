@@ -243,6 +243,8 @@ function status_text(?string $status): string
         'unverified' => '未验证', 'verified' => '已验证', 'disabled' => '已禁用',
         'inactive' => '未激活', 'overdue' => '已逾期', 'cancelling' => '待取消', 'deleted' => '已删除',
         'high' => '高', 'medium' => '中', 'low' => '低', 'urgent' => '紧急', 'normal' => '普通',
+        'none' => '未认证', 'approved' => '已认证', 'rejected' => '未通过', 'issued' => '已开具',
+        'requested' => '已申请', 'reviewing' => '审核中',
     ][$status] ?? (string)$status;
 }
 
@@ -250,13 +252,23 @@ function status_class(?string $status): string
 {
     return [
         'paid' => 'ok', 'active' => 'ok', 'success' => 'ok', 'completed' => 'ok', 'answered' => 'ok',
-        'verified' => 'ok',
+        'verified' => 'ok', 'approved' => 'ok', 'issued' => 'ok',
         'unpaid' => 'warn', 'pending' => 'warn', 'open' => 'warn', 'processing' => 'warn',
         'customer_reply' => 'warn', 'pending_transfer' => 'warn', 'transferring' => 'warn', 'cancelling' => 'warn',
         'suspended' => 'danger', 'terminated' => 'danger', 'cancelled' => 'muted',
         'refunded' => 'muted', 'fraud' => 'danger', 'failed' => 'danger', 'expired' => 'danger',
         'overdue' => 'danger', 'closed' => 'muted', 'inactive' => 'muted', 'deleted' => 'muted',
+        'rejected' => 'danger', 'requested' => 'warn', 'reviewing' => 'warn',
     ][$status] ?? 'muted';
+}
+
+/** 实名状态文案（与订单状态分开，避免 pending 显示成「待处理」） */
+function verify_status_text(?string $status): string
+{
+    return [
+        'none' => '未认证', 'pending' => '审核中', 'approved' => '已认证',
+        'rejected' => '未通过', 'expired' => '已过期',
+    ][$status ?? 'none'] ?? (string)$status;
 }
 
 /* ------------------------------------------------------------------
@@ -558,8 +570,14 @@ function can(string $permission): bool
     if ((int)$admin['role_id'] === 1) return true;
     $aliases = [
         'invoice.markPaid' => 'invoice.paid', 'invoice.printView' => 'invoice.detail',
-        'client.loginAs' => 'client.login',
+        'client.loginAs' => 'client.login', 'client.verify' => 'client.update',
         'template.save' => 'template.edit', 'template.create' => 'template.edit', 'template.switch' => 'template.edit',
+        // 兼容旧角色：客服已有 client.* 即可审核实名，财务已有 invoice.* 即可处理开票
+        'verification.index' => 'client.view', 'verification.view' => 'client.view',
+        'verification.detail' => 'client.view',
+        'verification.review' => 'client.update', 'verification.query' => 'client.view',
+        'invoice_request.index' => 'invoice.view', 'invoice_request.view' => 'invoice.view',
+        'invoice_request.issue' => 'invoice.paid', 'invoice_request.reject' => 'invoice.paid',
     ];
     $candidates = [$permission];
     if (isset($aliases[$permission])) $candidates[] = $aliases[$permission];
@@ -599,8 +617,10 @@ function admin_menu(): array
         ]],
         ['title' => '业务', 'items' => [
             ['title' => '客户', 'url' => admin_url('/clients'), 'perm' => 'client.index', 'icon' => 'users'],
+            ['title' => '实名认证', 'url' => admin_url('/verifications'), 'perm' => 'verification.index', 'icon' => 'shield-check'],
             ['title' => '订单', 'url' => admin_url('/orders'), 'perm' => 'order.index', 'icon' => 'cart'],
             ['title' => '账单', 'url' => admin_url('/invoices'), 'perm' => 'invoice.index', 'icon' => 'file'],
+            ['title' => '开票申请', 'url' => admin_url('/invoice-requests'), 'perm' => 'invoice_request.index', 'icon' => 'receipt'],
             ['title' => '域名', 'url' => admin_url('/domains'), 'perm' => 'domain.index', 'icon' => 'globe'],
             ['title' => '服务', 'url' => admin_url('/hosts'), 'perm' => 'host.index', 'icon' => 'server'],
             ['title' => '工单', 'url' => admin_url('/tickets'), 'perm' => 'ticket.index', 'icon' => 'chat'],
@@ -674,6 +694,24 @@ function admin_menu(): array
         ]);
     }
 
+    // 待办数量：失败时忽略（升级前相关表可能不存在）
+    try {
+        $pending = [
+            '实名认证' => Db::table('verification')->where('status', 'pending')->count(),
+            '开票申请' => Db::table('invoice_request')->where('status', 'pending')->count(),
+            '工单' => Db::table('ticket')->whereIn('status', ['open', 'customer_reply'])->count(),
+        ];
+        foreach ($menu as &$group) {
+            foreach ($group['items'] as &$item) {
+                $n = $pending[$item['title']] ?? 0;
+                if ($n > 0) $item['badge'] = (string)$n;
+            }
+            unset($item);
+        }
+        unset($group);
+    } catch (\Throwable $e) {
+    }
+
     return Plugin::filter('admin.menu', $menu);
 }
 
@@ -682,9 +720,11 @@ function admin_permissions(): array
 {
     return [
         '概览' => ['dashboard' => ['index' => '查看仪表盘']],
-        '客户' => ['client' => ['index' => '查看列表', 'detail' => '查看详情', 'create' => '新建', 'update' => '编辑', 'delete' => '删除', 'balance' => '调整余额', 'mail' => '发送邮件', 'login' => '代登录']],
+        '客户' => ['client' => ['index' => '查看列表', 'detail' => '查看详情', 'create' => '新建', 'update' => '编辑', 'delete' => '删除', 'balance' => '调整余额', 'mail' => '发送邮件', 'login' => '代登录', 'verify' => '人工核验实名']],
+        '实名认证' => ['verification' => ['index' => '查看列表', 'detail' => '查看详情', 'review' => '审核', 'query' => '查询上游结果']],
         '订单' => ['order' => ['index' => '查看列表', 'detail' => '查看详情', 'status' => '修改状态', 'activate' => '手动开通', 'delete' => '删除', 'export' => '导出']],
         '账单' => ['invoice' => ['index' => '查看列表', 'detail' => '查看详情', 'create' => '创建账单', 'paid' => '手动入账', 'refund' => '退款', 'cancel' => '取消', 'send' => '发送提醒', 'delete' => '删除', 'export' => '导出']],
+        '开票' => ['invoice_request' => ['index' => '查看列表', 'issue' => '开具发票', 'reject' => '驳回']],
         '域名' => ['domain' => ['index' => '查看列表', 'detail' => '查看详情', 'create' => '添加', 'action' => '执行操作', 'delete' => '删除', 'export' => '导出']],
         '服务' => ['host' => ['index' => '查看列表', 'detail' => '查看详情', 'create' => '创建', 'action' => '执行操作', 'delete' => '删除', 'export' => '导出']],
         '服务器' => ['server' => ['index' => '查看列表', 'edit' => '添加/编辑', 'test' => '测试连接', 'delete' => '删除']],
@@ -864,4 +904,105 @@ function admin_can_any(array $permissions): bool
 {
     foreach ($permissions as $perm) if (can($perm)) return true;
     return false;
+}
+
+/* ------------------------------------------------------------------
+ * 图标（内联 SVG，无外部图标库与 CDN）
+ * ------------------------------------------------------------------ */
+function icon_paths(): array
+{
+    return [
+        'grid' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+        'users' => '<path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19"/><circle cx="9" cy="7" r="3.2"/><path d="M22 19v-1.5a4 4 0 0 0-3-3.87"/><path d="M16.5 4.2a3.2 3.2 0 0 1 0 5.6"/>',
+        'cart' => '<circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.2l2.3 11.2a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.6L21.5 7H6"/>',
+        'file' => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+        'globe' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+        'server' => '<rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/>',
+        'chat' => '<path d="M21 12a8 8 0 0 1-8 8H7l-4 3v-6.5A8 8 0 0 1 11 4h2a8 8 0 0 1 8 8z"/><path d="M8.5 11h7M8.5 14.5h4"/>',
+        'box' => '<path d="M21 8.5 12 3 3 8.5v7L12 21l9-5.5z"/><path d="M3.3 8.6 12 13.6l8.7-5"/><path d="M12 13.6V21"/>',
+        'layers' => '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/>',
+        'cloud' => '<path d="M17.5 19a4.5 4.5 0 0 0 .4-8.97A6.5 6.5 0 0 0 5.2 11 3.8 3.8 0 0 0 6.5 19z"/>',
+        'tag' => '<path d="M20.5 13.5 13.5 20.5a2 2 0 0 1-2.8 0L3 12.8V3h9.8l7.7 7.7a2 2 0 0 1 0 2.8z"/><circle cx="7.8" cy="7.8" r="1.3"/>',
+        'percent' => '<path d="M19 5 5 19"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
+        'cpu' => '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+        'bell' => '<path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10.5 20a2 2 0 0 0 3 0"/>',
+        'book' => '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v14"/>',
+        'mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+        'plug' => '<path d="M9 3v6M15 3v6"/><path d="M6 9h12v3a6 6 0 0 1-12 0z"/><path d="M12 18v3"/>',
+        'layout' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+        'shield' => '<path d="M12 3 5 6v6c0 4.5 3 7.6 7 9 4-1.4 7-4.5 7-9V6z"/>',
+        'shield-check' => '<path d="M12 3 5 6v6c0 4.5 3 7.6 7 9 4-1.4 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+        'settings' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 8.9 19a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 5 8.9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+        'chart' => '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>',
+        'list' => '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+        'clock' => '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+        'link' => '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
+        'idcard' => '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8" cy="11" r="2"/><path d="M5 16.5c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3"/><path d="M14.5 9.5h4M14.5 13h4M14.5 16.5h2.5"/>',
+        'receipt' => '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+        'wallet' => '<rect x="3" y="5.5" width="18" height="14" rx="2.5"/><path d="M3 10h18"/><circle cx="17" cy="15" r="1.2"/>',
+        'database' => '<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+        'terminal' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/>',
+        'check' => '<path d="m5 12.5 4.5 4.5L19 7"/>',
+        'search' => '<circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/>',
+        'plus' => '<path d="M12 5v14M5 12h14"/>',
+        'arrow-right' => '<path d="M4 12h15"/><path d="m13 6 6 6-6 6"/>',
+        'external' => '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+    ];
+}
+
+function icon(string $name, int $size = 16, string $class = 'ico'): string
+{
+    $paths = icon_paths();
+    $body = $paths[$name] ?? $paths['link'];
+    return '<svg class="' . e($class) . '" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24"'
+        . ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"'
+        . ' aria-hidden="true">' . $body . '</svg>';
+}
+
+/* ------------------------------------------------------------------
+ * 登录保护：按账户 + IP 统计失败次数，落库而不是只依赖 Session
+ * ------------------------------------------------------------------ */
+function login_attempt(string $scope, string $account, string $ip, bool $success): void
+{
+    $account = mb_substr(strtolower(trim($account)), 0, 150);
+    try {
+        Db::table('login_attempt')->insert([
+            'scope' => $scope, 'account' => $account, 'ip' => $ip,
+            'success' => $success ? 1 : 0, 'created_at' => now(),
+        ]);
+        if ($success) {
+            Db::table('login_attempt')->where(['scope' => $scope, 'account' => $account])
+                ->where('success', 0)->delete();
+        }
+    } catch (\Throwable $e) {
+        log_write('auth', '登录记录写入失败: ' . $e->getMessage());
+    }
+}
+
+/** @return array{blocked:bool,retry:int,count:int} */
+function login_locked(string $scope, string $account, string $ip, int $max = 5, int $window = 900): array
+{
+    $max = max(3, $max);
+    $since = date('Y-m-d H:i:s', time() - $window);
+    try {
+        $row = Db::first(
+            'SELECT COUNT(*) AS c, MAX(created_at) AS last FROM ' . Db::prefix() . 'login_attempt'
+            . ' WHERE scope = ? AND success = 0 AND created_at >= ? AND (account = ? OR ip = ?)',
+            [$scope, $since, mb_substr(strtolower(trim($account)), 0, 150), $ip]
+        );
+    } catch (\Throwable $e) {
+        return ['blocked' => false, 'retry' => 0, 'count' => 0];
+    }
+    $count = (int)($row['c'] ?? 0);
+    $last = (string)($row['last'] ?? '');
+    $retry = $last !== '' ? max(0, strtotime($last) + $window - time()) : 0;
+    return ['blocked' => $count >= $max && $retry > 0, 'retry' => $retry, 'count' => $count];
+}
+
+/** 可用信用额度（授信额度 - 已占用） */
+function credit_available(?array $user = null): float
+{
+    $user = $user ?? current_user();
+    if (!$user) return 0.0;
+    return round((float)($user['credit_limit'] ?? 0) - max(0.0, -(float)($user['balance'] ?? 0)), 2);
 }

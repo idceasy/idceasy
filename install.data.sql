@@ -59,14 +59,26 @@ INSERT INTO `ice_config` (`k`,`v`) VALUES
 ('supplier_default_markup','20'),
 ('supplier_auto_price','1'),
 ('notify_events','order.paid,ticket.created,host.provisioned'),
-('schema_version','2.0.0'),
+('login_max_attempts','5'),
+('login_lock_minutes','15'),
+('verify_enabled','1'),
+('verify_driver','manual'),
+('verify_require_order','1'),
+('verify_require_domain','1'),
+('verify_allow_company','1'),
+('verify_expire_days','0'),
+('verify_max_size','5'),
+('invoice_company',''),
+('invoice_tax_no',''),
+('invoice_note',''),
+('schema_version','2.1.0'),
 ('debug','0');
 
 INSERT INTO `ice_admin_role` (`id`,`name`,`permissions`,`created_at`) VALUES
 (1,'超级管理员','[\"*\"]','2026-01-01 00:00:00'),
-(2,'客服','[\"dashboard.*\",\"client.*\",\"ticket.*\",\"order.view\",\"invoice.view\",\"domain.view\"]','2026-01-01 00:00:00'),
-(3,'财务','[\"dashboard.*\",\"invoice.*\",\"order.*\",\"transaction.*\",\"report.*\",\"client.view\"]','2026-01-01 00:00:00'),
-(4,'技术支持','[\"dashboard.*\",\"host.*\",\"server.*\",\"domain.*\",\"ticket.*\",\"product.view\"]','2026-01-01 00:00:00');
+(2,'客服','[\"dashboard.*\",\"client.*\",\"verification.*\",\"ticket.*\",\"order.view\",\"invoice.view\",\"domain.view\"]','2026-01-01 00:00:00'),
+(3,'财务','[\"dashboard.*\",\"invoice.*\",\"invoice_request.*\",\"order.*\",\"transaction.*\",\"report.*\",\"client.view\"]','2026-01-01 00:00:00'),
+(4,'技术支持','[\"dashboard.*\",\"host.*\",\"server.*\",\"domain.*\",\"ticket.*\",\"product.view\",\"verification.view\"]','2026-01-01 00:00:00');
 
 INSERT INTO `ice_currency` (`code`,`name`,`symbol`,`rate`,`prefix`,`default`) VALUES
 ('CNY','人民币','¥',1.0000,1,1),

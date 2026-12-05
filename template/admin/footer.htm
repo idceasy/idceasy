@@ -8,12 +8,40 @@
   var p = location.pathname.replace(/\/$/, '');
   var best = null, bestLen = 0;
   document.querySelectorAll('.side-nav a').forEach(function (a) {
-    var h = (a.getAttribute('href') || '').replace(/\/$/, '');
-    if (h && p.indexOf(h) === 0 && h.length > bestLen) { best = a; bestLen = h.length; }
+    var h = (a.getAttribute('href') || '').split('?')[0].replace(/\/$/, '');
+    if (!h) return;
+    if (p === h || p.indexOf(h + '/') === 0) {
+      if (h.length > bestLen) { best = a; bestLen = h.length; }
+    }
   });
+  if (!best) {
+    document.querySelectorAll('.side-nav a').forEach(function (a) {
+      var h = (a.getAttribute('href') || '').split('?')[0].replace(/\/$/, '');
+      if (h && p.indexOf(h) === 0 && h.length > bestLen) { best = a; bestLen = h.length; }
+    });
+  }
   if (best) best.classList.add('active');
+
+  var filter = document.getElementById('menuFilter');
+  if (filter) {
+    filter.addEventListener('input', function () {
+      var q = filter.value.trim().toLowerCase();
+      document.querySelectorAll('.side-nav').forEach(function (nav) {
+        var group = nav.previousElementSibling;
+        var visible = 0;
+        nav.querySelectorAll('a').forEach(function (a) {
+          var hit = q === '' || a.textContent.toLowerCase().indexOf(q) !== -1;
+          a.style.display = hit ? '' : 'none';
+          if (hit) visible++;
+        });
+        nav.style.display = visible ? '' : 'none';
+        if (group && group.classList.contains('side-group')) group.style.display = visible ? '' : 'none';
+      });
+    });
+  }
+
   var btn = document.getElementById('sidebarBtn');
-  if (btn) btn.style.display = window.innerWidth <= 900 ? 'inline-flex' : 'none';
+  if (btn) btn.style.display = window.innerWidth <= 960 ? 'inline-flex' : 'none';
 })();
 </script>
 </body>

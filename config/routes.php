@@ -38,6 +38,8 @@ use app\controller\admin\SupplierController;
 use app\controller\admin\Role;
 use app\controller\admin\Extension;
 use app\controller\admin\TwoFactor;
+use app\controller\admin\Verification as AdminVerification;
+use app\controller\admin\InvoiceRequest as AdminInvoiceRequest;
 
 /* ------------------------------- 前台 ------------------------------- */
 Router::get('/', [Home::class, 'index']);
@@ -85,6 +87,7 @@ Router::get('/invoice/{id}', [Invoice::class, 'detail'], ['auth' => 'user']);
 Router::get('/invoice/{id}/pay', [Invoice::class, 'pay'], ['auth' => 'user']);
 Router::post('/invoice/{id}/pay/{gateway}', [Invoice::class, 'payGateway'], ['auth' => 'user']);
 Router::post('/invoice/{id}/balance', [Invoice::class, 'balance'], ['auth' => 'user']);
+Router::post('/invoice/{id}/credit', [Invoice::class, 'credit'], ['auth' => 'user']);
 Router::get('/invoice/{id}/print', [Invoice::class, 'printView'], ['auth' => 'user']);
 
 Router::any('/pay/notify/{gateway}', [Payment::class, 'notify'], ['csrf' => false]);
@@ -118,6 +121,10 @@ Router::post('/user/ticket/{id}/close', [User::class, 'ticketClose'], ['auth' =>
 Router::any('/user/profile', [User::class, 'profile'], ['auth' => 'user']);
 Router::any('/user/password', [User::class, 'password'], ['auth' => 'user']);
 Router::get('/user/security', [User::class, 'security'], ['auth' => 'user']);
+Router::any('/user/verify', [User::class, 'verify'], ['auth' => 'user']);
+Router::get('/user/kyc/{id}/{side}', [User::class, 'kyc'], ['auth' => 'user']);
+Router::get('/user/invoices', [User::class, 'invoices'], ['auth' => 'user']);
+Router::post('/user/invoice/request', [User::class, 'invoiceRequest'], ['auth' => 'user']);
 Router::post('/user/api', [User::class, 'api'], ['auth' => 'user']);
 Router::any('/user/affiliate', [User::class, 'affiliate'], ['auth' => 'user']);
 Router::get('/user/transactions', [User::class, 'transactions'], ['auth' => 'user']);
@@ -143,6 +150,17 @@ Router::group('/admin', function () {
     Router::post('/client/{id}/balance', [Client::class, 'balance']);
     Router::post('/client/{id}/mail', [Client::class, 'mail']);
     Router::post('/client/{id}/login', [Client::class, 'loginAs']);
+    Router::post('/client/{id}/verify', [Client::class, 'verify']);
+
+    Router::get('/verifications', [AdminVerification::class, 'index']);
+    Router::get('/verification/{id}', [AdminVerification::class, 'detail']);
+    Router::get('/kyc/{id}/{side}', [AdminVerification::class, 'image']);
+    Router::post('/verification/{id}/review', [AdminVerification::class, 'review']);
+    Router::post('/verification/{id}/query', [AdminVerification::class, 'query']);
+
+    Router::get('/invoice-requests', [AdminInvoiceRequest::class, 'index']);
+    Router::post('/invoice-request/{id}/issue', [AdminInvoiceRequest::class, 'issue']);
+    Router::post('/invoice-request/{id}/reject', [AdminInvoiceRequest::class, 'reject']);
 
     Router::get('/products', [Product::class, 'index']);
     Router::any('/product/create', [Product::class, 'edit']);

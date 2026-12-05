@@ -1,0 +1,105 @@
+{include header}
+<div class="container">
+  <div class="uc-layout">
+    {include user/sidebar}
+    <main class="uc-main">
+      <div class="page-head">
+        <div>
+          <h1>发票中心</h1>
+          <p class="small muted" style="margin:2px 0 0">对已支付账单申请增值税电子普通发票，开票信息将发送至指定邮箱。</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="{url('/invoice')}">账单列表</a>
+      </div>
+
+      {if cfg('invoice_note')}<div class="alert info">{:cfg('invoice_note')}</div>{/if}
+
+      <div class="panel">
+        <div class="panel-title"><h3>申请开票</h3><span class="small muted">可开票账单 {:count($available)} 张</span></div>
+        {if !$available}
+        <div class="empty-state">
+          <div class="empty-icon">{:icon('receipt', 26)}</div>
+          <p>暂无可开票的已支付账单。</p>
+        </div>
+        {else}
+        <form method="post" action="{url('/user/invoice/request')}">
+          {csrf}
+          <div class="table-wrap" style="border:1px solid var(--line);border-radius:10px">
+            <table class="table">
+              <thead><tr><th style="width:44px">选择</th><th>账单号</th><th>支付时间</th><th class="num">金额</th></tr></thead>
+              <tbody>
+                {loop $available as $inv}
+                <tr>
+                  <td><input type="checkbox" name="invoice_ids[]" value="{$inv.id}" checked style="width:16px;height:16px;accent-color:var(--primary)"></td>
+                  <td class="mono">{$inv.invoice_no}</td>
+                  <td class="small muted">{date_format_str($inv.paid_at, 'Y-m-d H:i')}</td>
+                  <td class="num">{money($inv.total)}</td>
+                </tr>
+                {/loop}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="form-grid" style="margin-top:18px">
+            <div class="form-row">
+              <label>抬头类型 *</label>
+              <select name="title_type" id="titleType">
+                <option value="personal">个人</option>
+                <option value="company">企业 / 单位</option>
+              </select>
+            </div>
+            <div class="form-row"><label>发票抬头 *</label><input type="text" name="title" required maxlength="150" placeholder="个人姓名或企业全称"></div>
+            <div class="form-row" id="taxNoRow" style="display:none"><label>纳税人识别号 *</label><input type="text" name="tax_no" maxlength="20" placeholder="15-20 位纳税人识别号"></div>
+            <div class="form-row"><label>接收邮箱 *</label><input type="email" name="email" value="{$user.email}" required maxlength="120"></div>
+            <div class="form-row"><label>开户银行</label><input type="text" name="bank_name" maxlength="150" placeholder="专票必填，普票可留空"></div>
+            <div class="form-row"><label>银行账号</label><input type="text" name="bank_account" maxlength="60"></div>
+            <div class="form-row full"><label>注册地址</label><input type="text" name="address" maxlength="200" placeholder="专票必填"></div>
+            <div class="form-row"><label>联系电话</label><input type="text" name="phone" value="{$user.phone}" maxlength="40"></div>
+            <div class="form-row"><label>备注</label><input type="text" name="remark" maxlength="200" placeholder="如指定发票格式、邮寄需求"></div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit">提交开票申请</button>
+            <span class="form-help" style="margin:0;align-self:center">开票方：{cfg('invoice_company', cfg('company_name', $siteName))}{if cfg('invoice_tax_no')} · 税号 {cfg('invoice_tax_no')}{/if}</span>
+          </div>
+        </form>
+        {/if}
+      </div>
+
+      <div class="panel mt-2">
+        <div class="panel-title"><h3>开票记录</h3><span class="small muted">最近 50 条</span></div>
+        {if !$requests}
+        <p class="small muted" style="margin:0">暂无开票记录。</p>
+        {else}
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>申请时间</th><th>抬头</th><th class="num">金额</th><th>状态</th><th>发票号 / 说明</th></tr></thead>
+            <tbody>
+              {loop $requests as $r}
+              <tr>
+                <td class="small muted">{date_format_str($r.created_at, 'Y-m-d H:i')}</td>
+                <td>
+                  <div>{$r.title}</div>
+                  <div class="small muted">{$r.title_type == 'company' ? '企业' : '个人'}{if $r.tax_no} · {$r.tax_no}{/if}</div>
+                </td>
+                <td class="num">{money($r.amount)}</td>
+                <td><span class="badge {status_class($r.status)}">{status_text($r.status)}</span></td>
+                <td class="small muted">{if $r.invoice_no}<span class="mono">{$r.invoice_no}</span>{elseif $r.reply}{$r.reply}{else}处理中{/if}</td>
+              </tr>
+              {/loop}
+            </tbody>
+          </table>
+        </div>
+        {/if}
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var sel = document.getElementById('titleType');
+  var row = document.getElementById('taxNoRow');
+  function sync() { row.style.display = sel.value === 'company' ? '' : 'none'; }
+  sel.addEventListener('change', sync); sync();
+})();
+</script>
+{include footer}

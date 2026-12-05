@@ -28,7 +28,7 @@
     </div>
     {/loop}
     {if !$list.data}<div class="card"><p class="muted" style="margin:0">还没有订单，<a href="{url('/products')}">去选购</a>。</p></div>{/if}
-    {paginate_links($list, url('/order'))}
+    {:paginate_links($list, url('/order'))}
   </div>
 </section>
 {include footer}

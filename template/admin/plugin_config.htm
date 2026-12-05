@@ -96,16 +96,17 @@
 </div>
 {/if}
 
-{if $type == 'notification' || $type == 'widget' || $type == 'report'}
+{if $type == 'notification' || $type == 'widget' || $type == 'report' || $type == 'verification'}
 <div class="card" style="max-width:820px;margin-top:16px">
   <div class="card-title"><h3>调试</h3></div>
   <form method="post" action="{admin_url('/plugin/' . $type . '/' . $name . '/test')}">
-    {csrf}<button class="btn" type="submit">{if $type == 'notification'}发送测试通知{elseif $type == 'widget'}渲染挂件{else}渲染报表{/if}</button>
+    {csrf}<button class="btn" type="submit">{if $type == 'notification'}发送测试通知{elseif $type == 'widget'}渲染挂件{elseif $type == 'verification'}测试认证渠道{else}渲染报表{/if}</button>
   </form>
   <p class="small muted" style="margin:12px 0 0">
     {if $type == 'widget'}在模板中使用 <code>&#123;widget 插件ID&#125;</code> 渲染该挂件。{/if}
     {if $type == 'notification'}启用后，系统事件会按「设置 - 通知设置」与插件事件订阅投递。{/if}
     {if $type == 'report'}该报表会出现在后台报表页的插件报表区域。{/if}
+    {if $type == 'verification'}插件启用后，还需在「设置 - 实名认证」中选择为当前认证渠道。云市场渠道建议先填写测试姓名与证件号再点测试。{/if}
   </p>
 </div>
 {/if}

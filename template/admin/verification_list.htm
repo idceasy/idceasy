@@ -1,0 +1,63 @@
+{include header}
+<div class="adm-head">
+  <div>
+    <h1>实名认证</h1>
+    <p>个人与企业实名资料审核。待审核 {$counts.pending} 条，已通过 {$counts.approved} 条。</p>
+  </div>
+  <div class="flex">
+    <a class="btn {if $status == ''}btn-primary{/if} btn-sm" href="{admin_url('/verifications')}">全部</a>
+    <a class="btn {if $status == 'pending'}btn-primary{/if} btn-sm" href="{admin_url('/verifications', ['status' => 'pending'])}">待审核 {$counts.pending}</a>
+    <a class="btn {if $status == 'approved'}btn-primary{/if} btn-sm" href="{admin_url('/verifications', ['status' => 'approved'])}">已通过</a>
+    <a class="btn {if $status == 'rejected'}btn-primary{/if} btn-sm" href="{admin_url('/verifications', ['status' => 'rejected'])}">未通过</a>
+  </div>
+</div>
+
+<div class="card" style="padding:0;overflow:hidden">
+  <form method="get" action="{$baseUrl}" class="flex" style="padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap">
+    <input type="text" name="keyword" value="{$keyword}" placeholder="姓名 / 企业 / 电话 / 客户 ID" style="width:240px;min-height:34px">
+    <select name="type" style="width:140px;min-height:34px">
+      <option value="">全部主体</option>
+      <option value="personal" {if $type == 'personal'}selected{/if}>个人</option>
+      <option value="company" {if $type == 'company'}selected{/if}>企业</option>
+    </select>
+    <select name="status" style="width:140px;min-height:34px">
+      <option value="">全部状态</option>
+      <option value="pending" {if $status == 'pending'}selected{/if}>待审核</option>
+      <option value="approved" {if $status == 'approved'}selected{/if}>已通过</option>
+      <option value="rejected" {if $status == 'rejected'}selected{/if}>未通过</option>
+      <option value="expired" {if $status == 'expired'}selected{/if}>已过期</option>
+    </select>
+    <button class="btn btn-primary btn-sm" type="submit">筛选</button>
+  </form>
+
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th style="width:64px">ID</th><th>客户</th><th>认证主体</th><th>证件号码</th>
+          <th>渠道</th><th>状态</th><th>提交时间</th><th class="actions">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {loop $rows.data as $row}
+        <tr>
+          <td class="mono small">{$row.id}</td>
+          <td><div>{$row.user.name ?: $row.user.email}</div><div class="small muted">{$row.user.email}</div></td>
+          <td><div>{$row.masked_name}</div><div class="small muted">{if $row.type == 'company'}企业{else}个人{/if}</div></td>
+          <td class="mono small">{$row.masked_id}</td>
+          <td class="small">{$row.driver_title}</td>
+          <td><span class="badge {status_class($row.status)}">{verify_status_text($row.status)}</span></td>
+          <td class="small muted">{date_format_str($row.created_at, 'Y-m-d H:i')}</td>
+          <td class="actions">
+            <a href="{admin_url('/verification/' . $row.id)}">审核</a>
+            <a href="{admin_url('/client/' . $row.user_id)}">客户</a>
+          </td>
+        </tr>
+        {/loop}
+        {if !$rows.data}<tr><td colspan="8" class="empty">暂无实名记录</td></tr>{/if}
+      </tbody>
+    </table>
+  </div>
+</div>
+{:paginate_links($rows, $baseUrl)}
+{include footer}

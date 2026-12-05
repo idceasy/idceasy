@@ -2,9 +2,15 @@
 <section class="section" style="padding-bottom:20px">
   <div class="container">
     <div class="page-head"><h1>确认订单</h1><span class="small muted">第 2 步，共 2 步</span></div>
+    {if $verifyBlocked}
+    <div class="alert warn">
+      <strong>需要先完成实名认证：</strong>{$verifyBlocked}
+      <a href="{url('/user/verify', ['redirect' => '/checkout'])}" style="margin-left:8px">立即前往认证 →</a>
+    </div>
+    {/if}
     <form method="post" action="{url('/checkout')}">
       {csrf}
-      <div class="grid" style="grid-template-columns:1.5fr 1fr;gap:24px;align-items:start">
+      <div class="grid checkout-layout">
         <div>
           <div class="card">
             <div class="panel-title"><h3>商品清单</h3><a class="small" href="{url('/cart')}">修改</a></div>
@@ -25,6 +31,7 @@
               <span class="k">客户</span><span class="v">{$user.name} &lt;{$user.email}&gt;</span>
               <span class="k">国家/地区</span><span class="v">{$user.country}</span>
               <span class="k">余额</span><span class="v">{money($user.balance)}</span>
+              <span class="k">信用额度</span><span class="v">{if $user.credit_limit > 0}{money(credit_available($user))} 可用 / 共 {money($user.credit_limit)}{else}未开通{/if}</span>
             </div>
             <div class="mt-3">
               {:custom_fields_html('client', $user.id, 'client')}
@@ -44,8 +51,8 @@
           {if $discount > 0}<div class="summary-row"><span class="muted">优惠</span><span style="color:var(--ok)">-{money($discount)}</span></div>{/if}
           {if $tax > 0}<div class="summary-row"><span class="muted">税费</span><span>{money($tax)}</span></div>{/if}
           <div class="summary-row total"><span>应付总额</span><span>{money($total)}</span></div>
-          <button class="btn btn-primary btn-lg btn-block mt-3" type="submit">提交订单</button>
-          <div class="form-help center" style="margin-top:8px">提交后生成账单，可选择在线支付或余额支付</div>
+          <button class="btn btn-primary btn-lg btn-block mt-3" type="submit" {if $verifyBlocked}disabled{/if}>提交订单</button>
+          <div class="form-help center" style="margin-top:8px">提交后生成账单，可选择在线支付、余额支付或信用额度月结</div>
           <div class="alert info mt-3" style="margin-bottom:0">
             <strong>自动开通：</strong>支付成功后系统会立即尝试开通服务；若上游接口异常，将转为待处理并由人工跟进。
           </div>

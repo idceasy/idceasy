@@ -55,7 +55,8 @@ class Invoice extends Front
             $gateways[$name] = $info;
         }
         $due = (float)$invoice['total'] - (float)$invoice['paid'];
-        return $this->view('invoice_pay', compact('invoice', 'gateways', 'due'));
+        $creditAvailable = round((float)$user['credit_limit'] - max(0.0, -(float)$user['balance']), 2);
+        return $this->view('invoice_pay', compact('invoice', 'gateways', 'due', 'creditAvailable'));
     }
 
     public function payGateway(int $id, string $gateway): Response
@@ -102,5 +103,13 @@ class Invoice extends Front
         $result = Billing::payWithBalance($id, (int)$user['id']);
         if (!$result['ok']) return $this->error($result['error'], url('/invoice/' . $id . '/pay'));
         return $this->success('余额支付成功', url('/invoice/' . $id));
+    }
+
+    public function credit(int $id): Response
+    {
+        $user = $this->user();
+        $result = Billing::payWithCredit($id, (int)$user['id']);
+        if (!$result['ok']) return $this->error($result['error'], url('/invoice/' . $id . '/pay'));
+        return $this->success('已按信用额度挂账，请按账单周期结算', url('/invoice/' . $id));
     }
 }

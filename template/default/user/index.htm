@@ -6,26 +6,56 @@
       <div class="page-head">
         <div>
           <h1>控制台</h1>
-          <p class="small muted" style="margin:2px 0 0">欢迎回来，{$user.name}。账户余额 {money($user.balance)}。</p>
+          <p class="small muted" style="margin:2px 0 0">欢迎回来，{$user.name}。账户余额 {money($user.balance)}{if $user.credit_limit > 0}，可用信用额度 {money(credit_available($user))}{/if}。</p>
         </div>
         <a class="btn btn-primary btn-sm" href="{url('/products')}">购买服务</a>
       </div>
 
+      {if cfg('verify_enabled') == '1' && !\app\service\Verification::isVerified($user)}
+      <div class="alert {if \app\service\Verification::statusOf($user) == 'pending'}info{else}warn{/if}">
+        {if \app\service\Verification::statusOf($user) == 'pending'}
+        实名资料审核中，审核通过后即可购买服务与注册域名。
+        {else}
+        <strong>尚未完成实名认证。</strong>根据实名制要求，购买服务与注册域名前需提交实名资料。
+        {/if}
+        <a href="{url('/user/verify')}" style="margin-left:6px">前往认证 →</a>
+      </div>
+      {/if}
+
       <div class="stat-grid">
-        <div class="stat"><div class="label">在服主机</div><div class="value">{$stats.hosts}</div></div>
-        <div class="stat"><div class="label">域名</div><div class="value">{$stats.domains}</div></div>
+        <div class="stat"><div class="label">在服主机</div><div class="value">{$stats.hosts} <small>台</small></div></div>
+        <div class="stat"><div class="label">托管域名</div><div class="value">{$stats.domains} <small>个</small></div></div>
         <div class="stat"><div class="label">待付金额</div><div class="value">{money($stats.unpaid)}</div></div>
-        <div class="stat"><div class="label">待处理工单</div><div class="value">{$stats.tickets}</div></div>
+        <div class="stat"><div class="label">待处理工单</div><div class="value">{$stats.tickets} <small>个</small></div></div>
+      </div>
+
+      <div class="grid grid-4" style="gap:10px;margin-bottom:18px">
+        <a class="card" href="{url('/user/services')}" style="padding:14px 16px;color:inherit">
+          <div class="flex" style="gap:9px"><span style="color:var(--primary)">{:icon('server', 18)}</span>
+            <div><div style="font-weight:600;color:var(--ink);font-size:13.5px">管理服务</div><div class="small muted">重启、改密、续费</div></div></div>
+        </a>
+        <a class="card" href="{url('/invoice')}" style="padding:14px 16px;color:inherit">
+          <div class="flex" style="gap:9px"><span style="color:var(--primary)">{:icon('file', 18)}</span>
+            <div><div style="font-weight:600;color:var(--ink);font-size:13.5px">账单中心</div><div class="small muted">支付与下载</div></div></div>
+        </a>
+        <a class="card" href="{url('/user/invoices')}" style="padding:14px 16px;color:inherit">
+          <div class="flex" style="gap:9px"><span style="color:var(--primary)">{:icon('receipt', 18)}</span>
+            <div><div style="font-weight:600;color:var(--ink);font-size:13.5px">申请发票</div><div class="small muted">对已付账单开票</div></div></div>
+        </a>
+        <a class="card" href="{url('/user/ticket/new')}" style="padding:14px 16px;color:inherit">
+          <div class="flex" style="gap:9px"><span style="color:var(--primary)">{:icon('chat', 18)}</span>
+            <div><div style="font-weight:600;color:var(--ink);font-size:13.5px">提交工单</div><div class="small muted">技术支持</div></div></div>
+        </a>
       </div>
 
       <div class="grid grid-2">
         <div class="panel">
           <div class="panel-title"><h3>最近账单</h3><a class="small" href="{url('/invoice')}">全部</a></div>
           {loop $invoices as $i}
-          <div class="flex-between" style="padding:9px 0;border-bottom:1px solid var(--line)">
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--line)">
             <div>
-              <a href="{url('/invoice/' . $i.id)}" style="font-size:13.5px">{$i.invoice_no}</a>
-              <div class="small muted">{$i.created_at}</div>
+              <a href="{url('/invoice/' . $i.id)}" style="font-size:13.5px;font-weight:500" class="mono">{$i.invoice_no}</a>
+              <div class="small muted">{date_format_str($i.created_at, 'Y-m-d H:i')}</div>
             </div>
             <div style="text-align:right">
               <div style="font-weight:600;font-size:13.5px">{money($i.total)}</div>
@@ -39,10 +69,10 @@
         <div class="panel">
           <div class="panel-title"><h3>最近工单</h3><a class="small" href="{url('/user/tickets')}">全部</a></div>
           {loop $tickets as $t}
-          <div class="flex-between" style="padding:9px 0;border-bottom:1px solid var(--line)">
+          <div class="flex-between" style="padding:10px 0;border-bottom:1px solid var(--line)">
             <div style="min-width:0">
-              <a href="{url('/user/ticket/' . $t.id)}" style="font-size:13.5px">{$t.subject}</a>
-              <div class="small muted">#{$t.id} · {$t.last_reply_at}</div>
+              <a href="{url('/user/ticket/' . $t.id)}" style="font-size:13.5px;font-weight:500">{$t.subject}</a>
+              <div class="small muted">#{$t.id} · {date_format_str($t.last_reply_at, 'Y-m-d H:i')}</div>
             </div>
             <span class="badge {status_class($t.status)}">{status_text($t.status)}</span>
           </div>
@@ -55,9 +85,9 @@
       <div class="panel mt-2">
         <div class="panel-title"><h3>站点公告</h3><a class="small" href="{url('/announcements')}">全部</a></div>
         {loop $announcements as $a}
-        <div style="padding:8px 0;border-bottom:1px solid var(--line)">
-          <a href="{url('/announcement/' . $a.id)}">{$a.title}</a>
-          <span class="small muted" style="margin-left:8px">{date('Y-m-d', strtotime($a.created_at))}</span>
+        <div class="flex-between" style="padding:9px 0;border-bottom:1px solid var(--line)">
+          <a href="{url('/announcement/' . $a.id)}" style="font-size:13.5px">{$a.title}</a>
+          <span class="small muted">{date('Y-m-d', strtotime($a.created_at))}</span>
         </div>
         {/loop}
       </div>

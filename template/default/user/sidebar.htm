@@ -2,27 +2,34 @@
   <div class="uc-user">
     <div class="avatar">{first_char($user.name)}</div>
     <div style="min-width:0">
-      <div style="font-weight:600;color:var(--ink);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{$user.name}</div>
-      <div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{$user.email}</div>
+      <div class="uc-user-name">{$user.name}</div>
+      <div class="small muted uc-ellipsis">{$user.email}</div>
     </div>
   </div>
+  {if cfg('verify_enabled') == '1'}
+  <a class="uc-verify {if \app\service\Verification::isVerified($user)}is-ok{/if}" href="{url('/user/verify')}">
+    {:icon('shield-check', 15)}
+    <span>{if \app\service\Verification::isVerified($user)}已完成实名{elseif \app\service\Verification::statusOf($user) == 'pending'}实名审核中{else}完成实名认证{/if}</span>
+  </a>
+  {/if}
   <nav class="uc-nav">
     <div class="group">概览</div>
-    <a href="{url('/user')}">控制台</a>
-    <a href="{url('/user/services')}">我的服务</a>
-    <a href="{url('/user/domains')}">我的域名</a>
-    <a href="{url('/invoice')}">账单中心</a>
-    <a href="{url('/user/topup')}">余额充值</a>
-    <a href="{url('/order')}">我的订单</a>
+    <a href="{url('/user')}">{:icon('grid', 15)}<span>控制台</span></a>
+    <a href="{url('/user/services')}">{:icon('server', 15)}<span>我的服务</span></a>
+    <a href="{url('/user/domains')}">{:icon('globe', 15)}<span>我的域名</span></a>
+    <a href="{url('/invoice')}">{:icon('file', 15)}<span>账单中心</span></a>
+    <a href="{url('/user/invoices')}">{:icon('receipt', 15)}<span>发票中心</span></a>
+    <a href="{url('/user/topup')}">{:icon('wallet', 15)}<span>余额充值</span></a>
+    <a href="{url('/order')}">{:icon('cart', 15)}<span>我的订单</span></a>
     <div class="group">支持</div>
-    <a href="{url('/user/tickets')}">工单支持</a>
-    <a href="{url('/kb')}">帮助中心</a>
+    <a href="{url('/user/tickets')}">{:icon('chat', 15)}<span>工单支持</span></a>
+    <a href="{url('/kb')}">{:icon('book', 15)}<span>帮助中心</span></a>
     <div class="group">账户</div>
-    <a href="{url('/user/profile')}">个人资料</a>
-    <a href="{url('/user/addresses')}">地址簿</a>
-    <a href="{url('/user/security')}">安全设置</a>
-    <a href="{url('/user/affiliate')}">推广联盟</a>
-    <a href="{url('/user/transactions')}">资金记录</a>
+    <a href="{url('/user/profile')}">{:icon('users', 15)}<span>个人资料</span></a>
+    <a href="{url('/user/addresses')}">{:icon('tag', 15)}<span>地址簿</span></a>
+    <a href="{url('/user/security')}">{:icon('shield', 15)}<span>安全设置</span></a>
+    <a href="{url('/user/affiliate')}">{:icon('percent', 15)}<span>推广联盟</span></a>
+    <a href="{url('/user/transactions')}">{:icon('chart', 15)}<span>资金记录</span></a>
   </nav>
   <script>
   (function(){
@@ -30,7 +37,8 @@
     document.querySelectorAll('.uc-nav a').forEach(function(a){
       var h = a.getAttribute('href');
       if (!h) return;
-      if ((h === '/user' || h.endsWith('/user')) ? (p === '/user' || p.endsWith('/user')) : p.indexOf(h) === 0) {
+      var path = h.split('?')[0].replace(/\/$/, '');
+      if ((path === '/user' || path.endsWith('/user')) ? (p === '/user' || p.endsWith('/user')) : p.indexOf(path) === 0) {
         a.classList.add('active');
       }
     });

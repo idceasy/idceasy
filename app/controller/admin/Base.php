@@ -27,7 +27,7 @@ class Base extends Controller
     {
         if (str_starts_with($method, '__')) return;
         $prefix = $this->perm !== '' ? $this->perm : strtolower(class_basename($this));
-        $map = ['index' => 'view', 'detail' => 'view', 'show' => 'view'];
+        $map = ['index' => 'view', 'detail' => 'view', 'show' => 'view', 'image' => 'view'];
         $action = $map[$method] ?? $method;
         if (!can($prefix . '.' . $action)) {
             throw new HttpException('无权执行该操作（' . $prefix . '.' . $action . '）', 403);

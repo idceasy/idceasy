@@ -42,6 +42,23 @@
   </div>
 
   <div>
+    {if $tab == 'verify'}
+    <div class="card">
+      <div class="card-title"><h3>认证渠道</h3></div>
+      <p class="small muted">认证渠道以插件形式提供，可在「插件 - 实名认证渠道」中安装、配置与测试。当前可选：</p>
+      <ul class="check-list">
+        <li><strong>人工审核</strong>：客户上传证件，后台审核，无需第三方接口</li>
+        <li><strong>本地身份证校验</strong>：校验身份证号规则与年龄，再转人工</li>
+        <li><strong>云市场实名核验</strong>：对接 AppCode 鉴权的二要素接口，自动返回结论</li>
+      </ul>
+      <a class="btn btn-sm mt-2" href="{admin_url('/plugins')}">前往插件管理</a>
+    </div>
+    <div class="card mt-2">
+      <div class="card-title"><h3>合规提示</h3></div>
+      <p class="small muted" style="margin:0">域名注册与境内主机服务通常要求实名。建议同时开启「购买服务前必须实名」与「注册域名前必须实名」，并在服务条款中说明资料用途与保存期限。</p>
+    </div>
+    {/if}
+
     {if $tab == 'mail'}
     <div class="card">
       <div class="card-title"><h3>发送测试邮件</h3></div>

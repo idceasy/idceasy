@@ -42,6 +42,26 @@ class Billing
         if (!$user) throw new \RuntimeException('用户不存在');
         if (!$items) throw new \RuntimeException('购物车为空');
 
+        // 实名制前置校验：域名类订单与普通订单可分别配置
+        $hasDomain = false;
+        foreach ($items as $check) {
+            $type = (string)($check['type'] ?? '');
+            if ($type === 'domain' || $type === 'transfer') { $hasDomain = true; break; }
+            $pid = (int)($check['product_id'] ?? 0);
+            if ($pid && (string)Db::table('product')->where('id', $pid)->value('type', 'host') === 'domain') {
+                $hasDomain = true;
+                break;
+            }
+        }
+        if ($hasDomain) {
+            $blocked = Verification::guard('domain', $user);
+            if ($blocked === '') $blocked = Verification::guard('order', $user);
+            if ($blocked !== '') throw new \RuntimeException($blocked);
+        } else {
+            $blocked = Verification::guard('order', $user);
+            if ($blocked !== '') throw new \RuntimeException($blocked);
+        }
+
         $currency = strtoupper((string)($user['currency'] ?: cfg('currency', 'CNY'))) ?: 'CNY';
         $subtotal = 0.0;
         $prepared = [];
@@ -280,6 +300,16 @@ class Billing
                     return ['ok' => false, 'error' => '账户余额不足'];
                 }
                 Db::table('user')->where('id', $invoice['user_id'])->decrement('balance', $amount);
+            } elseif ($gateway === 'credit' && $amount > 0) {
+                // 月结：余额允许为负，负数部分不得超过授信额度
+                $payer = Db::first('SELECT * FROM ' . Db::prefix() . 'user WHERE id = ? FOR UPDATE', [$invoice['user_id']]);
+                if (!$payer) return ['ok' => false, 'error' => '账户不存在'];
+                $limit = (float)$payer['credit_limit'];
+                $used = max(0.0, -(float)$payer['balance']);
+                $available = round($limit - $used, 2);
+                if ($limit <= 0) return ['ok' => false, 'error' => '该账户未开通信用额度'];
+                if ($available + 0.001 < $amount) return ['ok' => false, 'error' => '信用额度不足，可用 ' . money($available)];
+                Db::table('user')->where('id', $invoice['user_id'])->decrement('balance', $amount);
             }
             Db::table('transaction')->insert([
                 'user_id' => $invoice['user_id'], 'invoice_id' => $invoiceId, 'gateway' => $gateway,
@@ -373,6 +403,23 @@ class Billing
         if (str_starts_with((string)($invoice['note'] ?? ''), '[TOPUP]')) return ['ok' => false, 'error' => '充值账单不能使用余额支付'];
         $due = round((float)$invoice['total'] - (float)$invoice['paid'], 2);
         return self::markPaid($invoiceId, 'balance', 'BAL' . $invoiceId . '-' . str_replace('.', '', microtime(true)), $due, 0, '余额支付');
+    }
+
+    /** 信用额度月结：在授信范围内挂账，余额转为负数，后续充值自动抵扣 */
+    public static function payWithCredit(int $invoiceId, int $userId): array
+    {
+        $invoice = Db::table('invoice')->where('id', $invoiceId)->where('user_id', $userId)->find();
+        if (!$invoice) return ['ok' => false, 'error' => '账单不存在'];
+        if ($invoice['status'] === 'paid') return ['ok' => false, 'error' => '账单已支付'];
+        if (str_starts_with((string)($invoice['note'] ?? ''), '[TOPUP]')) return ['ok' => false, 'error' => '充值账单不能使用信用额度'];
+        $user = Db::table('user')->where('id', $userId)->find();
+        if (!$user) return ['ok' => false, 'error' => '账户不存在'];
+        if ((float)$user['credit_limit'] <= 0) return ['ok' => false, 'error' => '该账户未开通信用额度'];
+        $due = round((float)$invoice['total'] - (float)$invoice['paid'], 2);
+        if ($due <= 0) return ['ok' => false, 'error' => '账单无需支付'];
+        $available = round((float)$user['credit_limit'] - max(0.0, -(float)$user['balance']), 2);
+        if ($available + 0.001 < $due) return ['ok' => false, 'error' => '信用额度不足，当前可用 ' . money($available)];
+        return self::markPaid($invoiceId, 'credit', 'CRD' . $invoiceId . '-' . str_replace('.', '', microtime(true)), $due, 0, '信用额度月结');
     }
 
     /* ---------------------------- 开通 / 续费 ---------------------------- */

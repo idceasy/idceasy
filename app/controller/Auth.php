@@ -17,18 +17,18 @@ class Auth extends Front
         if ($this->request->isPost()) {
             $email = strtolower(trim((string)$this->request->param('email')));
             $password = (string)$this->request->param('password');
-            $tries = (int)Session::get('login_tries', 0);
-            $until = (int)Session::get('login_until', 0);
-            if ($tries >= 5 && time() < $until) {
-                return $this->error('尝试次数过多，请 10 分钟后再试');
+            $ip = client_ip();
+            $lock = login_locked('user', $email, $ip, (int)cfg('login_max_attempts', 5), (int)cfg('login_lock_minutes', 15) * 60);
+            if ($lock['blocked']) {
+                return $this->error('尝试次数过多，请 ' . max(1, (int)ceil($lock['retry'] / 60)) . ' 分钟后再试');
             }
             $user = Db::table('user')->where('email', $email)->find();
             if (!$user || !password_verify($password, $user['password'])) {
-                Session::set('login_tries', $tries + 1);
-                Session::set('login_until', time() + 600);
+                login_attempt('user', $email, $ip, false);
                 return $this->error('邮箱或密码错误');
             }
             if ((int)$user['status'] !== 1) return $this->error('账户已被禁用，请联系客服');
+            login_attempt('user', $email, $ip, true);
             Session::regenerate();
             if ((int)($user['totp_enabled'] ?? 0) === 1 && (string)($user['totp_secret'] ?? '') !== '') {
                 Session::set('2fa_uid', (int)$user['id']);

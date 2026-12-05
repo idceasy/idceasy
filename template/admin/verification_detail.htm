@@ -1,0 +1,123 @@
+{include header}
+<div class="adm-head">
+  <div>
+    <h1>实名认证详情 #{$record.id}</h1>
+    <p>提交于 {date_format_str($record.created_at, 'Y-m-d H:i:s')} · 渠道 {if $driverInfo}{$driverInfo.title}{else}{$record.driver}{/if}</p>
+  </div>
+  <div class="flex">
+    <a class="btn btn-sm" href="{admin_url('/verifications')}">返回列表</a>
+    <a class="btn btn-sm" href="{admin_url('/client/' . $record.user_id)}">客户资料</a>
+  </div>
+</div>
+
+<div class="grid-2" style="grid-template-columns:1.4fr 1fr;align-items:start">
+  <div>
+    <div class="card">
+      <div class="card-title"><h3>主体信息</h3><span class="badge {status_class($record.status)}">{verify_status_text($record.status)}</span></div>
+      <div class="kv">
+        <span class="k">客户</span><span class="v">{$user.name} &lt;{$user.email}&gt;</span>
+        <span class="k">主体类型</span><span class="v">{if $record.type == 'company'}企业{else}个人{/if}</span>
+        <span class="k">姓名 / 法人</span><span class="v">{$maskedName}</span>
+        <span class="k">证件号码</span><span class="v mono">{$maskedId}</span>
+        {if $record.type == 'company'}
+        <span class="k">企业名称</span><span class="v">{$record.company_name}</span>
+        <span class="k">统一社会信用代码</span><span class="v mono">{$record.license_no}</span>
+        {/if}
+        <span class="k">联系电话</span><span class="v">{$record.contact_phone}</span>
+        <span class="k">认证渠道</span><span class="v">{if $driverInfo}{$driverInfo.title} <span class="small muted">v{$driverInfo.version}</span>{else}{$record.driver}{/if}</span>
+        <span class="k">上游流水号</span><span class="v mono small">{$record.ref ?: '—'}</span>
+        <span class="k">审核人</span><span class="v">{if $record.reviewed_by}#{$record.reviewed_by}{else}—{/if}</span>
+        <span class="k">审核时间</span><span class="v">{date_format_str($record.reviewed_at, 'Y-m-d H:i:s')}</span>
+        <span class="k">有效期至</span><span class="v">{if $record.expires_at}{date_format_str($record.expires_at)}{else}长期{/if}</span>
+      </div>
+      {if $record.message}<div class="alert {if $record.status == 'rejected'}error{else}info{/if} mt-3" style="margin-bottom:0">{$record.message}</div>{/if}
+      <details class="mt-3">
+        <summary class="small muted" style="cursor:pointer">查看完整证件号码（仅用于人工核验）</summary>
+        <div class="mono mt-1" style="word-break:break-all">{$idPlain}</div>
+      </details>
+    </div>
+
+    <div class="card mt-2">
+      <div class="card-title"><h3>证件材料</h3></div>
+      <div class="grid-3">
+        <div>
+          <div class="small muted" style="margin-bottom:6px">证件正面</div>
+          {if $record.id_front}<a href="{admin_url('/kyc/' . $record.id . '/front')}" target="_blank" rel="noopener"><img src="{admin_url('/kyc/' . $record.id . '/front')}" alt="证件正面" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{else}<div class="empty-state small">未上传</div>{/if}
+        </div>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">证件反面</div>
+          {if $record.id_back}<a href="{admin_url('/kyc/' . $record.id . '/back')}" target="_blank" rel="noopener"><img src="{admin_url('/kyc/' . $record.id . '/back')}" alt="证件反面" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{else}<div class="empty-state small">未上传</div>{/if}
+        </div>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">营业执照</div>
+          {if $record.license_img}<a href="{admin_url('/kyc/' . $record.id . '/license')}" target="_blank" rel="noopener"><img src="{admin_url('/kyc/' . $record.id . '/license')}" alt="营业执照" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{else}<div class="empty-state small">未上传</div>{/if}
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-2">
+      <div class="card-title"><h3>操作记录</h3></div>
+      {if !$logs}
+      <p class="small muted" style="margin:0">暂无记录。</p>
+      {else}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>时间</th><th>动作</th><th>操作人</th><th>IP</th><th>详情</th></tr></thead>
+          <tbody>
+            {loop $logs as $log}
+            <tr>
+              <td class="small muted">{date_format_str($log.created_at, 'Y-m-d H:i:s')}</td>
+              <td>{$log.action}</td>
+              <td class="small">{if $log.admin_id}管理员 #{$log.admin_id}{else}客户{/if}</td>
+              <td class="small mono">{$log.ip}</td>
+              <td class="small muted" style="max-width:280px;word-break:break-all">{$log.detail}</td>
+            </tr>
+            {/loop}
+          </tbody>
+        </table>
+      </div>
+      {/if}
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <div class="card-title"><h3>审核处理</h3></div>
+      {if $record.status == 'approved'}
+      <p class="small muted">该客户已通过实名认证。</p>
+      <form method="post" action="{admin_url('/verification/' . $record.id . '/review')}" data-confirm="驳回后客户将失去已认证状态，确定继续？">
+        {csrf}<input type="hidden" name="action" value="reject">
+        <div class="form-row"><label>驳回原因</label><textarea name="message" rows="3" placeholder="例如：证件照片模糊，请重新上传"></textarea></div>
+        <button class="btn btn-danger btn-sm" type="submit">驳回并撤销认证</button>
+      </form>
+      {else}
+      <form method="post" action="{admin_url('/verification/' . $record.id . '/review')}">
+        {csrf}
+        <div class="form-row"><label>审核备注</label><textarea name="message" rows="3" placeholder="通过时可选，驳回时必填"></textarea></div>
+        <div class="form-actions" style="margin-top:10px">
+          <button class="btn btn-primary" type="submit" name="action" value="approve">审核通过</button>
+          <button class="btn btn-danger" type="submit" name="action" value="reject" data-confirm="确定驳回该实名申请？">驳回申请</button>
+        </div>
+      </form>
+      {/if}
+
+      {if $record.ref}
+      <form method="post" action="{admin_url('/verification/' . $record.id . '/query')}" class="mt-2">
+        {csrf}<button class="btn btn-sm" type="submit">向上游查询最新结果</button>
+      </form>
+      {/if}
+    </div>
+
+    <div class="card mt-2">
+      <div class="card-title"><h3>审核要点</h3></div>
+      <ul class="check-list">
+        <li>姓名、证件号码与证件照片信息一致</li>
+        <li>证件在有效期内，照片清晰、无遮挡与拼接</li>
+        <li>企业客户核对营业执照名称与统一社会信用代码</li>
+        <li>高风险客户可通过电话或工单二次核实</li>
+      </ul>
+      <div class="alert warn mt-2" style="margin-bottom:0">证件号码已加密存储，页面默认脱敏。请勿截图外传，审核记录会写入操作日志。</div>
+    </div>
+  </div>
+</div>
+{include footer}

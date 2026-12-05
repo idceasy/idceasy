@@ -11,6 +11,7 @@
   </div>
   <div class="flex">
     <a class="btn" href="{admin_url('/invoices')}">查看未付账单</a>
+    <a class="btn" href="{admin_url('/verifications', ['status' => 'pending'])}">待审实名 {$stats.verify_pending}</a>
     <a class="btn btn-primary" href="{admin_url('/invoice/create')}">创建账单</a>
   </div>
 </div>
@@ -20,6 +21,24 @@
   <div class="stat"><div class="label">今日订单</div><div class="value">{$stats.orders_today}</div><div class="sub">待处理 {$stats.pending_orders} 个</div></div>
   <div class="stat"><div class="label">客户总数</div><div class="value">{$stats.clients}</div><div class="sub">在服主机 {$stats.hosts_active}</div></div>
   <div class="stat"><div class="label">待收金额</div><div class="value">{money($stats.unpaid_total)}</div><div class="sub">待回复工单 {$stats.tickets_open}</div></div>
+</div>
+<div class="grid-4 mt-2">
+  <a class="card" href="{admin_url('/verifications')}" style="color:inherit;padding:14px 16px">
+    <div class="flex-between"><span class="small muted">待审核实名</span><span class="badge {if $stats.verify_pending > 0}warn{else}ok{/if}">{$stats.verify_pending}</span></div>
+    <div style="font-size:17px;font-weight:700;color:var(--ink);margin-top:4px">合规审核队列</div>
+  </a>
+  <a class="card" href="{admin_url('/invoice-requests')}" style="color:inherit;padding:14px 16px">
+    <div class="flex-between"><span class="small muted">待处理开票</span><span class="badge {if $stats.invoice_pending > 0}warn{else}ok{/if}">{$stats.invoice_pending}</span></div>
+    <div style="font-size:17px;font-weight:700;color:var(--ink);margin-top:4px">发票申请</div>
+  </a>
+  <a class="card" href="{admin_url('/orders')}" style="color:inherit;padding:14px 16px">
+    <div class="flex-between"><span class="small muted">待处理订单</span><span class="badge blue">{$stats.pending_orders}</span></div>
+    <div style="font-size:17px;font-weight:700;color:var(--ink);margin-top:4px">履约与开通</div>
+  </a>
+  <a class="card" href="{admin_url('/tickets')}" style="color:inherit;padding:14px 16px">
+    <div class="flex-between"><span class="small muted">待回复工单</span><span class="badge {if $stats.tickets_open > 0}warn{else}ok{/if}">{$stats.tickets_open}</span></div>
+    <div style="font-size:17px;font-weight:700;color:var(--ink);margin-top:4px">客户支持</div>
+  </a>
 </div>
 
 <div class="grid-2 mt-3" style="grid-template-columns:1.6fr 1fr">

@@ -56,6 +56,11 @@ CREATE TABLE IF NOT EXISTS `ice_user` (
   `affiliate_code` varchar(32) DEFAULT '',
   `referred_by` int unsigned DEFAULT 0,
   `lang` varchar(10) DEFAULT 'zh-cn',
+  `verify_status` varchar(20) NOT NULL DEFAULT 'none',
+  `verify_type` varchar(20) NOT NULL DEFAULT '',
+  `verify_name` varchar(120) NOT NULL DEFAULT '',
+  `verify_at` datetime DEFAULT NULL,
+  `verify_expires_at` datetime DEFAULT NULL,
   `totp_secret` varchar(64) DEFAULT '',
   `totp_enabled` tinyint NOT NULL DEFAULT 0,
   `last_login_at` datetime DEFAULT NULL,
@@ -64,7 +69,8 @@ CREATE TABLE IF NOT EXISTS `ice_user` (
   `updated_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_email` (`email`),
-  KEY `idx_user_api` (`api_key`)
+  KEY `idx_user_api` (`api_key`),
+  KEY `idx_user_verify` (`verify_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `ice_user_login_log` (
@@ -752,4 +758,88 @@ CREATE TABLE IF NOT EXISTS `ice_notification_log` (
   `created_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_notification_event` (`event`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- 实名认证 / 开票申请 / 登录保护
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ice_verification` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int unsigned NOT NULL,
+  `type` varchar(20) NOT NULL DEFAULT 'personal',
+  `real_name` varchar(80) NOT NULL DEFAULT '',
+  `id_type` varchar(20) NOT NULL DEFAULT 'idcard',
+  `id_number` varchar(255) NOT NULL DEFAULT '',
+  `id_front` varchar(255) DEFAULT '',
+  `id_back` varchar(255) DEFAULT '',
+  `company_name` varchar(160) DEFAULT '',
+  `license_no` varchar(80) DEFAULT '',
+  `license_img` varchar(255) DEFAULT '',
+  `contact_name` varchar(80) DEFAULT '',
+  `contact_phone` varchar(40) DEFAULT '',
+  `driver` varchar(40) NOT NULL DEFAULT 'manual',
+  `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `ref` varchar(160) DEFAULT '',
+  `message` varchar(255) DEFAULT '',
+  `result` mediumtext,
+  `reviewed_by` int unsigned DEFAULT 0,
+  `reviewed_at` datetime DEFAULT NULL,
+  `expires_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_verification_user` (`user_id`),
+  KEY `idx_verification_status` (`status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ice_verification_log` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `verification_id` int unsigned NOT NULL DEFAULT 0,
+  `user_id` int unsigned NOT NULL DEFAULT 0,
+  `action` varchar(40) NOT NULL DEFAULT '',
+  `detail` text,
+  `admin_id` int unsigned NOT NULL DEFAULT 0,
+  `ip` varchar(45) DEFAULT '',
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_vlog_record` (`verification_id`,`id`),
+  KEY `idx_vlog_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ice_invoice_request` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int unsigned NOT NULL,
+  `invoice_ids` varchar(500) NOT NULL DEFAULT '',
+  `amount` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `title_type` varchar(20) NOT NULL DEFAULT 'personal',
+  `title` varchar(160) NOT NULL DEFAULT '',
+  `tax_no` varchar(60) DEFAULT '',
+  `bank_name` varchar(160) DEFAULT '',
+  `bank_account` varchar(80) DEFAULT '',
+  `address` varchar(255) DEFAULT '',
+  `phone` varchar(40) DEFAULT '',
+  `email` varchar(120) DEFAULT '',
+  `remark` varchar(255) DEFAULT '',
+  `status` varchar(20) NOT NULL DEFAULT 'pending',
+  `invoice_no` varchar(80) DEFAULT '',
+  `reply` varchar(255) DEFAULT '',
+  `admin_id` int unsigned DEFAULT 0,
+  `issued_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `updated_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_invreq_user` (`user_id`),
+  KEY `idx_invreq_status` (`status`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `ice_login_attempt` (
+  `id` int unsigned NOT NULL AUTO_INCREMENT,
+  `scope` varchar(20) NOT NULL DEFAULT 'user',
+  `account` varchar(160) NOT NULL DEFAULT '',
+  `ip` varchar(45) NOT NULL DEFAULT '',
+  `success` tinyint NOT NULL DEFAULT 0,
+  `created_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_login_lookup` (`scope`,`account`,`created_at`),
+  KEY `idx_login_ip` (`ip`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

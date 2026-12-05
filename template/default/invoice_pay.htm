@@ -45,6 +45,22 @@
           </form>
         </div>
       </div>
+
+      {if $user.credit_limit > 0}
+      <h3 style="font-size:15px;margin:22px 0 10px">信用额度月结</h3>
+      <div class="card card-flat" style="padding:16px;background:#f9fafb">
+        <div class="flex-between">
+          <div>
+            <div style="font-weight:600">可用额度 {money($creditAvailable)} <span class="small muted">/ 授信 {money($user.credit_limit)}</span></div>
+            <div class="small muted">{if $creditAvailable >= $due}本单可挂账，账户余额将转为负值，后续充值自动抵扣{else}可用额度不足，请联系客服提升授信{/if}</div>
+          </div>
+          <form method="post" action="{url('/invoice/' . $invoice.id . '/credit')}" data-confirm="确认使用信用额度挂账支付本账单？">
+            {csrf}
+            <button class="btn btn-ghost" type="submit" {if $creditAvailable < $due}disabled{/if}>额度支付</button>
+          </form>
+        </div>
+      </div>
+      {/if}
       {/if}
       <div class="mt-3"><a class="small" href="{url('/invoice/' . $invoice.id)}">返回账单详情</a></div>
     </div>

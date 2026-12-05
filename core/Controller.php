@@ -69,14 +69,26 @@ class Controller
     {
         if ($this->request->isAjax()) return $this->json(['ok' => true, 'msg' => $msg, 'url' => $url]);
         Session::flash('ok', $msg);
-        return Response::redirect($url ?: ($_SERVER['HTTP_REFERER'] ?? url('/')));
+        return Response::redirect($url ?: $this->safeBack());
     }
 
     protected function error(string $msg = '操作失败', string $url = ''): Response
     {
         if ($this->request->isAjax()) return $this->json(['ok' => false, 'msg' => $msg], 422);
         Session::flash('error', $msg);
-        return Response::redirect($url ?: ($_SERVER['HTTP_REFERER'] ?? url('/')));
+        return Response::redirect($url ?: $this->safeBack());
+    }
+
+    /** 只允许回到本站，避免 Referer 开放跳转 */
+    protected function safeBack(): string
+    {
+        $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+        if ($ref === '') return url('/');
+        $host = parse_url($ref, PHP_URL_HOST);
+        if ($host && strcasecmp($host, $this->request->host()) !== 0) return url('/');
+        $path = (string)(parse_url($ref, PHP_URL_PATH) ?: '/');
+        if (!str_starts_with($path, '/')) return url('/');
+        return $ref;
     }
 
     protected function redirect(string $url): Response
@@ -86,7 +98,7 @@ class Controller
 
     protected function back(): Response
     {
-        return Response::redirect($_SERVER['HTTP_REFERER'] ?? url('/'));
+        return Response::redirect($this->safeBack());
     }
 
     protected function verifyCsrf(): bool

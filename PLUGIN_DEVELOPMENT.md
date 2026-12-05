@@ -681,3 +681,98 @@ $this->fail('message');      // ['ok'=>false,'error'=>'message']
 ```
 
 需要更复杂的签名（AWS、TC3、RSA）时，在插件内实现，不要修改 trait。
+
+---
+
+## 13. 实名认证插件（verification）
+
+放置路径：`plugins/verification/{id}.php`，基类 `plugins\Verification`（已内置 `Http` trait、`ok()`、`fail()`）。
+
+一个渠道负责把「姓名 + 证件号（+ 企业资料）」提交给上游并给出核验结论。渠道可以是人工审核、本地规则校验、云市场接口或企业自建 KYC 服务。
+
+### 13.1 必须实现
+
+```php
+public function submit(array $data, array $files = []): array;
+```
+
+返回约定：
+
+```php
+['ok' => true, 'status' => 'approved', 'ref' => '上游流水号', 'message' => '核验通过', 'result' => []]
+['ok' => true, 'status' => 'pending',  'ref' => '', 'message' => '已提交，等待人工审核']
+['ok' => true, 'status' => 'rejected', 'ref' => '', 'message' => '姓名与证件号不一致']
+['ok' => false, 'error' => '网络错误：...']   // 记录转为待审核，不会直接拒绝客户
+```
+
+`$data`：`type`（personal/company）、`real_name`、`id_type`、`id_number`、`company_name`、`license_no`、`contact_name`、`contact_phone`、`user_id`。  
+`$files`：`id_front`、`id_back`、`license_img`，值为相对 `data/uploads/` 的路径（`kyc/...`），不要拼接公网地址。
+
+### 13.2 可选覆盖
+
+| 方法 | 说明 |
+|---|---|
+| `query(string $ref)` | 主动查询异步核验结果，返回同样的 status/message |
+| `manual(): bool` | 返回 `true` 表示只入人工队列，不调用远程 |
+| `supports(): array` | 支持的主体，默认 `['personal','company']` |
+| `test(): array` | 后台「测试认证渠道」按钮 |
+
+### 13.3 示例（人工审核）
+
+```php
+<?php
+return new class extends \plugins\Verification {
+    public function info(): array
+    {
+        return [
+            'id' => 'manual', 'title' => '人工审核', 'version' => '1.0.0', 'author' => 'Acme',
+            'description' => '提交后进入后台审核队列',
+            'fields' => [
+                ['name' => 'notice', 'label' => '提交页提示', 'type' => 'textarea'],
+            ],
+        ];
+    }
+
+    public function manual(): bool
+    {
+        return true;
+    }
+
+    public function submit(array $data, array $files = []): array
+    {
+        return $this->decision('pending', '资料已提交，等待审核');
+    }
+};
+```
+
+### 13.4 上游接口示例（AppCode）
+
+```php
+$res = $this->http('POST', $endpoint, [
+    'name' => $data['real_name'],
+    'idcard' => $data['id_number'],
+], ['Authorization: APPCODE ' . $this->config('appcode')], ['timeout' => 20]);
+if ($res['error'] !== '') return $this->fail('网络错误：' . $res['error']);
+$value = $this->pick($res['json'] ?? [], 'data.Result');
+if ($value === '01') return $this->decision('approved', '核验通过');
+if ($value === '02') return $this->decision('rejected', '姓名与证件号不一致');
+return $this->decision('pending', '上游未给出明确结论，转人工');
+```
+
+### 13.5 接入后的系统行为
+
+1. 客户在 `/user/verify` 提交，服务端校验字段、保存图片、加密证件号，写入 `ice_verification`。
+2. 调用当前启用的渠道（后台「设置 - 实名认证」选择）；`approved` 直接生效，`pending` 进入后台队列，`rejected` 记录原因并允许重新提交。
+3. 后台 `/admin/verifications` 审核；通过后写入 `user.verify_*`，并触发 `user.verified`。
+4. 下单与域名注册按 `verify_require_order` / `verify_require_domain` 校验，未实名会阻止创建订单。
+5. 证件图片只能通过 `/admin/kyc/{id}/{side}` 读取，读取前校验管理员权限，文件本身位于 `data/uploads/kyc`。
+6. 定时任务 `verify_expire` 处理到期实名，触发 `user.verify_expired`。
+
+### 13.6 安全要求
+
+- 不要把 `id_number`、证件图片 URL 写入普通日志
+- 不要在 `submit()` 内直接改数据库或改 `user` 表
+- 上游超时、证书校验、错误脱敏与注册商插件要求一致
+- 结论不确定时返回 `pending`，不要猜测 `approved`
+- 完整上游响应会写入 `result` 字段，注意不要包含多余的个人信息
+

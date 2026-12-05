@@ -19,16 +19,18 @@ class Login extends Controller
         if ($this->request->isPost()) {
             $username = trim((string)$this->request->param('username'));
             $password = (string)$this->request->param('password');
-            $tries = (int)Session::get('admin_tries', 0);
-            $until = (int)Session::get('admin_until', 0);
-            if ($tries >= 5 && time() < $until) return $this->error('尝试次数过多，请 15 分钟后再试');
+            $ip = client_ip();
+            $lock = login_locked('admin', $username, $ip, (int)cfg('login_max_attempts', 5), 900);
+            if ($lock['blocked']) {
+                return $this->error('尝试次数过多，请 ' . max(1, (int)ceil($lock['retry'] / 60)) . ' 分钟后再试');
+            }
             $admin = Db::table('admin')->where('username', $username)->find();
             if (!$admin || !password_verify($password, $admin['password'])) {
-                Session::set('admin_tries', $tries + 1);
-                Session::set('admin_until', time() + 900);
+                login_attempt('admin', $username, $ip, false);
                 return $this->error('用户名或密码错误');
             }
             if ((int)$admin['status'] !== 1) return $this->error('该账户已被禁用');
+            login_attempt('admin', $username, $ip, true);
             Session::regenerate();
             if ((int)($admin['totp_enabled'] ?? 0) === 1 && (string)($admin['totp_secret'] ?? '') !== '') {
                 Session::set('2fa_aid', (int)$admin['id']);

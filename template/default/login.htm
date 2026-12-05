@@ -1,20 +1,36 @@
 {include header}
-<div class="auth-wrap">
-  <div class="auth-card">
-    <h1>登录账户</h1>
-    <p class="sub">管理你的服务、账单与域名。</p>
-    <form method="post" action="{url('/login')}">
-      {csrf}
-      <input type="hidden" name="redirect" value="{$redirect}">
-      <div class="form-row"><label>邮箱</label><input type="email" name="email" required autofocus autocomplete="email"></div>
-      <div class="form-row"><label>密码</label><input type="password" name="password" required autocomplete="current-password"></div>
-      <div class="flex-between" style="margin:8px 0 4px">
-        <label class="check" style="margin:0"><input type="checkbox" name="remember" value="1"> 记住我</label>
-        <a class="small" href="{url('/forgot')}">忘记密码？</a>
-      </div>
-      <button class="btn btn-primary" type="submit">登录</button>
-    </form>
-    <div class="auth-foot">还没有账户？<a href="{url('/register')}">立即注册</a></div>
+<div class="auth-split">
+  <aside class="auth-aside">
+    <div>
+      <span class="eyebrow" style="background:rgba(37,99,235,.14);border-color:rgba(120,166,255,.28);color:#9dc0ff">Client Area</span>
+      <h2>服务、账单与域名<br>在一个账户里管理</h2>
+      <p>登录后可查看主机状态、续费服务、管理 DNS、下载账单、申请发票与提交工单。</p>
+      <ul>
+        <li>实时查看服务与到期时间</li>
+        <li>余额、信用额度与在线支付</li>
+        <li>域名解析、转移锁与隐私保护</li>
+        <li>工单支持与操作记录</li>
+      </ul>
+    </div>
+    <div style="font-size:12px;color:#6c8099">{$siteName} · 客户中心</div>
+  </aside>
+  <div class="auth-form-side">
+    <div class="auth-card">
+      <h1>登录账户</h1>
+      <p class="sub">使用注册邮箱登录客户中心</p>
+      <form method="post" action="{url('/login')}">
+        {csrf}
+        <input type="hidden" name="redirect" value="{$redirect}">
+        <div class="form-row"><label>邮箱</label><input type="email" name="email" required autofocus autocomplete="email" placeholder="you@example.com"></div>
+        <div class="form-row"><label>密码</label><input type="password" name="password" required autocomplete="current-password" placeholder="账户密码"></div>
+        <div class="flex-between" style="margin:4px 0 6px">
+          <label class="check" style="margin:0"><input type="checkbox" name="remember" value="1"> 记住我</label>
+          <a class="small" href="{url('/forgot')}">忘记密码？</a>
+        </div>
+        <button class="btn btn-primary" type="submit">登录</button>
+      </form>
+      <div class="auth-foot">还没有账户？<a href="{url('/register')}">立即注册</a></div>
+    </div>
   </div>
 </div>
 {include footer}

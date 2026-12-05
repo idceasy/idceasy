@@ -1,0 +1,193 @@
+{include header}
+<div class="container">
+  <div class="uc-layout">
+    {include user/sidebar}
+    <main class="uc-main">
+      <div class="page-head">
+        <div>
+          <h1>实名认证</h1>
+          <p class="small muted" style="margin:2px 0 0">实名信息仅用于合规核验与域名注册资料，证件号码加密存储。</p>
+        </div>
+        <span class="badge {status_class($status)}">{verify_status_text($status)}</span>
+      </div>
+
+      {if !$enabled}
+      <div class="panel">
+        <div class="panel-title"><h3>站点未启用实名认证</h3></div>
+        <p class="muted small" style="margin:0">当前站点未开启实名认证流程，你可以直接下单。如需启用，请管理员在后台「设置 - 实名认证」中开启。</p>
+      </div>
+      {else}
+
+      <div class="verify-hero">
+        <div>
+          <div class="verify-hero-label">当前认证状态</div>
+          <div class="verify-hero-value">
+            {if $status == 'approved'}已通过实名认证
+            {elseif $status == 'pending'}资料审核中
+            {elseif $status == 'rejected'}认证未通过
+            {elseif $status == 'expired'}认证已过期
+            {else}尚未提交实名资料{/if}
+          </div>
+          {if $status == 'approved' && $maskedName}
+          <div class="verify-hero-meta">认证主体：{$maskedName}{if $user.verify_type == 'company'}（企业）{else}（个人）{/if}{if $user.verify_expires_at} · 有效期至 {date_format_str($user.verify_expires_at)} {else} · 长期有效{/if}</div>
+          {elseif $status == 'pending'}
+          <div class="verify-hero-meta">提交时间：{date_format_str($latest.created_at, 'Y-m-d H:i')}{if $latest} · 认证渠道：{$driverInfo.title ?? $driverId}{/if}</div>
+          {elseif $status == 'rejected'}
+          <div class="verify-hero-meta">驳回原因：{$latest.message ?: '请核对资料后重新提交'}</div>
+          {elseif $status == 'expired'}
+          <div class="verify-hero-meta">认证已超过有效期，请重新提交资料以恢复购买与域名注册权限。</div>
+          {else}
+          <div class="verify-hero-meta">完成认证后即可购买服务、注册与转入域名。</div>
+          {/if}
+        </div>
+        <div class="verify-hero-icon">{:icon('shield-check', 44)}</div>
+      </div>
+
+      {if $status == 'approved'}
+      <div class="panel mt-2">
+        <div class="panel-title"><h3>认证信息</h3><span class="small muted">数据已脱敏展示</span></div>
+        <div class="kv">
+          <span class="k">认证主体</span><span class="v">{$maskedName}</span>
+          <span class="k">主体类型</span><span class="v">{if $user.verify_type == 'company'}企业{else}个人{/if}</span>
+          <span class="k">认证时间</span><span class="v">{date_format_str($user.verify_at, 'Y-m-d H:i')}</span>
+          <span class="k">有效期至</span><span class="v">{if $user.verify_expires_at}{date_format_str($user.verify_expires_at)}{else}长期有效{/if}</span>
+        </div>
+      </div>
+      {/if}
+
+      {if $status != 'approved' && $status != 'pending'}
+      <form class="panel mt-2" method="post" action="{url('/user/verify')}" enctype="multipart/form-data">
+        {csrf}
+        <input type="hidden" name="redirect" value="{$redirect}">
+        <div class="panel-title">
+          <h3>{if $status == 'rejected'}重新提交资料{else}提交实名资料{/if}</h3>
+          <span class="small muted">带 * 为必填</span>
+        </div>
+
+        {if $notice}<div class="alert info" style="margin-bottom:18px">{$notice}</div>{/if}
+
+        {if $canCompany}
+        <div class="form-row">
+          <label>认证主体 *</label>
+          <div class="radio-cards">
+            <label class="radio-card">
+              <input type="radio" name="type" value="personal" checked data-verify-type>
+              <span><strong>个人</strong><small>个人身份证实名</small></span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="type" value="company" data-verify-type>
+              <span><strong>企业</strong><small>营业执照 + 法人信息</small></span>
+            </label>
+          </div>
+        </div>
+        {else}
+        <input type="hidden" name="type" value="personal">
+        {/if}
+
+        <div class="form-grid">
+          <div class="form-row">
+            <label>{if $canCompany}法人 / 经办人姓名 *{else}真实姓名 *{/if}</label>
+            <input type="text" name="real_name" value="{if $latest}{$latest.real_name}{/if}" required maxlength="60" placeholder="与证件完全一致">
+          </div>
+          <div class="form-row">
+            <label>证件号码 *</label>
+            <input type="text" name="id_number" required maxlength="40" placeholder="居民身份证号或护照号" autocomplete="off">
+          </div>
+          <div class="form-row">
+            <label>联系电话</label>
+            <input type="text" name="contact_phone" value="{$user.phone}" maxlength="40" placeholder="用于审核联系">
+          </div>
+          <div class="form-row js-company" style="display:none">
+            <label>企业名称 *</label>
+            <input type="text" name="company_name" maxlength="140" placeholder="营业执照上的完整名称">
+          </div>
+          <div class="form-row js-company" style="display:none">
+            <label>统一社会信用代码 *</label>
+            <input type="text" name="license_no" maxlength="18" placeholder="18 位统一社会信用代码">
+          </div>
+        </div>
+
+        <div class="upload-grid">
+          <div class="upload-box">
+            <label>证件正面 *</label>
+            <input type="file" name="id_front" accept="image/jpeg,image/png,image/webp" required>
+            <div class="form-help">身份证人像面 / 护照资料页，文字清晰、四角完整</div>
+          </div>
+          <div class="upload-box">
+            <label>证件反面 *</label>
+            <input type="file" name="id_back" accept="image/jpeg,image/png,image/webp">
+            <div class="form-help">身份证国徽面；护照可再次上传资料页</div>
+          </div>
+          <div class="upload-box js-company" style="display:none">
+            <label>营业执照</label>
+            <input type="file" name="license_img" accept="image/jpeg,image/png,image/webp">
+            <div class="form-help">加盖公章的营业执照扫描件或照片</div>
+          </div>
+        </div>
+
+        <div class="alert warn mt-3" style="margin-bottom:0">
+          提交即表示你确认所填信息真实有效。证件照片仅用于本次核验，审核完成后仅保留脱敏信息。
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit">提交审核</button>
+          <a class="btn btn-ghost" href="{url('/user/security')}">返回安全设置</a>
+        </div>
+      </form>
+      {/if}
+
+      {if $latest && ($latest.id_front || $latest.id_back || $latest.license_img)}
+      <div class="panel mt-2">
+        <div class="panel-title"><h3>已提交材料</h3><span class="small muted">仅你本人与审核人员可见</span></div>
+        <div class="grid grid-3">
+          {if $latest.id_front}<a href="{url('/user/kyc/' . $latest.id . '/front')}" target="_blank" rel="noopener"><img src="{url('/user/kyc/' . $latest.id . '/front')}" alt="证件正面" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{/if}
+          {if $latest.id_back}<a href="{url('/user/kyc/' . $latest.id . '/back')}" target="_blank" rel="noopener"><img src="{url('/user/kyc/' . $latest.id . '/back')}" alt="证件反面" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{/if}
+          {if $latest.license_img}<a href="{url('/user/kyc/' . $latest.id . '/license')}" target="_blank" rel="noopener"><img src="{url('/user/kyc/' . $latest.id . '/license')}" alt="营业执照" style="width:100%;border-radius:10px;border:1px solid var(--line)"></a>{/if}
+        </div>
+      </div>
+      {/if}
+
+      {if $latest && $logs}
+      <div class="panel mt-2">
+        <div class="panel-title"><h3>审核记录</h3><span class="small muted">最近 10 条</span></div>
+        <div class="timeline">
+          {loop $logs as $log}
+          <div class="timeline-item">
+            <span class="timeline-dot"></span>
+            <div>
+              <div class="timeline-title">
+                {if $log.action == 'submitted'}提交资料
+                {elseif $log.action == 'approved'}审核通过
+                {elseif $log.action == 'rejected'}审核驳回
+                {elseif $log.action == 'expired'}认证过期
+                {elseif $log.action == 'queried'}查询上游结果
+                {else}{$log.action}{/if}
+              </div>
+              <div class="small muted">{date_format_str($log.created_at, 'Y-m-d H:i:s')}</div>
+            </div>
+          </div>
+          {/loop}
+        </div>
+      </div>
+      {/if}
+      {/if}
+    </main>
+  </div>
+</div>
+<script>
+(function () {
+  var radios = document.querySelectorAll('[data-verify-type]');
+  function sync() {
+    var company = false;
+    radios.forEach(function (r) { if (r.checked && r.value === 'company') company = true; });
+    document.querySelectorAll('.js-company').forEach(function (el) { el.style.display = company ? '' : 'none'; });
+    document.querySelectorAll('.js-company input').forEach(function (el) {
+      var req = company && (el.name === 'company_name' || el.name === 'license_no');
+      el.required = req;
+    });
+  }
+  radios.forEach(function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+{include footer}
