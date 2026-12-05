@@ -521,6 +521,7 @@ CREATE TABLE IF NOT EXISTS `ice_plugin` (
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `type` varchar(20) NOT NULL,
   `name` varchar(60) NOT NULL,
+  `bundle` varchar(30) NOT NULL DEFAULT '',
   `title` varchar(120) DEFAULT '',
   `version` varchar(30) DEFAULT '1.0',
   `status` tinyint NOT NULL DEFAULT 0,

@@ -10,9 +10,7 @@
  */
 namespace app\service;
 
-use app\service\supplier\CubeDriver;
 use app\service\supplier\Driver;
-use app\service\supplier\WhmcsDriver;
 use think\Db;
 use think\Plugin;
 
@@ -20,10 +18,11 @@ class Supplier
 {
     public static function drivers(): array
     {
-        return [
-            'whmcs' => 'WHMCS（API）',
-            'cube' => '魔方财务 / Bridge v1',
-        ];
+        $out = [];
+        foreach (Plugin::bundleDrivers() as $name => $d) {
+            $out[$name] = $d['label'];
+        }
+        return $out;
     }
 
     /** @return array<int, array> */
@@ -52,12 +51,15 @@ class Supplier
     public static function driver(array $supplier): Driver
     {
         $driver = (string)($supplier['driver'] ?? 'whmcs');
-        $class = match ($driver) {
-            'whmcs' => WhmcsDriver::class,
-            'cube', 'cubecp' => CubeDriver::class,
-            default => throw new \RuntimeException('不支持的货源驱动：' . $driver),
-        };
-        return new $class($supplier);
+        $reg = Plugin::bundleDriver($driver);
+        if ($reg) {
+            $file = PLUGIN_PATH . '/' . $reg['bundle'] . '/' . ltrim($reg['file'], '/');
+            if (is_file($file)) require_once $file;
+            $class = $reg['class'];
+            if ($class !== '' && class_exists($class)) return new $class($supplier);
+            throw new \RuntimeException('货源驱动类缺失：' . $driver);
+        }
+        throw new \RuntimeException('不支持的货源驱动：' . $driver);
     }
 
     public static function test(int $id): array

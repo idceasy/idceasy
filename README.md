@@ -56,6 +56,7 @@ idceasy 把客户、产品、订单、账单、域名、主机、工单、插件
 
 - WHMCS 双向对接：入站 `/api/whmcs` + 服务器模块，出站「对接」插件可拉取/推送客户
 - 魔方财务 Bridge v1 双向对接：入站 `/api/cube` + PHP 客户端，出站「对接」插件
+- 对接通道插件化：魔方财务 / WHMCS 为原生插件包，第三方系统用 `plugins/{id}.php` + `plugins/{id}/` 兼容层接入，后台「对接通道」统一管理
 - 对接插件支持测试连接与手动同步，计划任务可自动拉取
 - 用户级 REST API v1（API Key）
 - 插件体系：注册商、支付网关、服务器模块、钩子扩展
@@ -186,6 +187,15 @@ idceasy/
 | `addon` | 钩子扩展 | 返回数组 |
 
 完整规范、方法契约、示例代码与钩子列表见 **[PLUGIN_DEVELOPMENT.md](PLUGIN_DEVELOPMENT.md)**。
+
+### 插件包（对接通道）
+
+与外部 IDC / 财务系统的对接以「插件包」形式发布，核心不硬编码任何一家：
+
+- 原生内置：魔方财务（`plugins/cube`）、WHMCS（`plugins/whmcs`）
+- 兼容层：第三方系统在 `plugins/` 根目录写清单 `{id}.php`，同名目录 `plugins/{id}/` 放实现（入站处理类、出站货源驱动等）
+
+后台「系统 - 对接通道」统一启用 / 配置 / 测试。完整规范见 **[docs/BUNDLE.md](docs/BUNDLE.md)**。
 
 ---
 

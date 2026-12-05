@@ -4,7 +4,7 @@
  * 用于魔方财务 / 自研系统与 idceasy 双向同步客户、订单、账单、服务、域名。
  * 认证：请求头 X-ICE-KEY 或参数 key；可选 HMAC 签名 sign=HMAC_SHA256(timestamp.body, key)
  */
-namespace app\controller\api;
+namespace plugins\cube;
 
 use app\service\Billing;
 use app\service\DomainService;
@@ -13,7 +13,7 @@ use think\Controller;
 use think\Db;
 use think\Response;
 
-class Cube extends Controller
+class Api extends Controller
 {
     protected string $theme = 'default';
 

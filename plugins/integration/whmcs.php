@@ -25,7 +25,7 @@ return new class extends \plugins\Integration {
 
     protected function call(string $action, array $params = []): array
     {
-        return \app\service\WhmcsSync::call($this->config, $action, $params);
+        return \plugins\whmcs\Client::call($this->config, $action, $params);
     }
 
     public function test(): array

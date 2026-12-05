@@ -13,8 +13,6 @@ use app\controller\Invoice;
 use app\controller\Order;
 use app\controller\Payment;
 use app\controller\User;
-use app\controller\api\Whmcs;
-use app\controller\api\Cube;
 use app\controller\api\V1;
 
 use app\controller\admin\Login;
@@ -238,6 +236,11 @@ Router::group('/admin', function () {
     Router::post('/plugin/{type}/{name}/action', [PluginController::class, 'action']);
     Router::post('/plugin/{type}/{name}/delete', [PluginController::class, 'delete']);
 
+    Router::get('/plugin-bundles', [PluginController::class, 'bundles']);
+    Router::any('/plugin-bundle/{id}', [PluginController::class, 'bundleConfig']);
+    Router::post('/plugin-bundle/{id}/toggle', [PluginController::class, 'bundleToggle']);
+    Router::post('/plugin-bundle/{id}/test', [PluginController::class, 'bundleTest']);
+
     Router::get('/templates', [Template::class, 'index']);
     Router::get('/template/edit', [Template::class, 'edit']);
     Router::post('/template/save', [Template::class, 'save']);
@@ -258,6 +261,5 @@ Router::group('/admin', function () {
 }, ['auth' => 'admin']);
 
 /* ------------------------------- 接口 ------------------------------- */
-Router::any('/api/whmcs', [Whmcs::class, 'index'], ['csrf' => false]);
-Router::any('/api/cube', [Cube::class, 'index'], ['csrf' => false]);
+// 魔方财务 / WHMCS 入站 API 由插件包（plugins/cube.php、plugins/whmcs.php）动态注册
 Router::any('/api/v1/{action}', [V1::class, 'index'], ['csrf' => false]);

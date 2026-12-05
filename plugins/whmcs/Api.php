@@ -3,7 +3,7 @@
  * WHMCS 兼容 API（双向对接的服务端）
  * 入口：POST /api/whmcs  identifier / secret / action / responsetype=json
  */
-namespace app\controller\api;
+namespace plugins\whmcs;
 
 use app\service\Billing;
 use app\service\DomainService;
@@ -13,7 +13,7 @@ use think\Controller;
 use think\Db;
 use think\Response;
 
-class Whmcs extends Controller
+class Api extends Controller
 {
     protected string $theme = 'default';
 

@@ -25,6 +25,12 @@ class Plugin
 {
     public const TYPES = ['registrar', 'gateway', 'server', 'integration', 'notification', 'verification', 'widget', 'report', 'addon'];
 
+    /** 插件包类型：native = 原生内置对接（魔方财务 / WHMCS）；compat = 第三方 IDC 系统兼容层 */
+    public const BUNDLE_KINDS = ['native', 'compat'];
+
+    /** 根目录下的基类文件（不作为插件包扫描） */
+    public const BUNDLE_BASES = ['PluginBase', 'Http', 'Gateway', 'Server', 'Registrar', 'Integration', 'Notification', 'Verification', 'Widget', 'Report', 'Bundle'];
+
     /** 内置事件目录（供后台与文档展示，插件可自由新增事件） */
     public const EVENTS = [
         'app.boot' => '应用启动后',
@@ -97,6 +103,8 @@ class Plugin
     protected static array $adminMenus = [];
     protected static array $widgets = [];
     protected static array $assets = [];
+    protected static ?array $bundles = null;
+    protected static array $bundleMembers = [];
 
     /* ------------------------------------------------------------------
      * 启动
@@ -201,6 +209,172 @@ class Plugin
             elseif (in_array($method, ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'], true)) $add($method);
             else $add('ANY');
         }
+
+        // 插件包（bundle）路由：把对接通道的入站 API 交给包内的处理类
+        foreach (self::bundles() as $id => $bundle) {
+            foreach ((array)($bundle['routes'] ?? []) as $route) {
+                if (!is_array($route) || empty($route['path'])) continue;
+                $method = strtoupper((string)($route['method'] ?? 'ANY'));
+                $class = (string)($route['class'] ?? '');
+                $call = (string)($route['call'] ?? 'index');
+                $file = PLUGIN_PATH . '/' . $id . '/' . ltrim((string)($route['file'] ?? ''), '/');
+                $opts = ['csrf' => (bool)($route['csrf'] ?? true), 'plugin' => true];
+                $handler = static function () use ($id, $class, $call, $file) {
+                    if (!self::bundleEnabled($id)) {
+                        return Response::json(['code' => 403, 'msg' => '插件包未启用', 'data' => null], 403);
+                    }
+                    if ($file !== '' && is_file($file)) require_once $file;
+                    if ($class === '' || !class_exists($class)) {
+                        return Response::json(['code' => 500, 'msg' => '插件包路由处理类缺失', 'data' => null], 500);
+                    }
+                    $obj = new $class();
+                    if (!method_exists($obj, $call)) {
+                        return Response::json(['code' => 500, 'msg' => '插件包处理方法缺失', 'data' => null], 500);
+                    }
+                    return $obj->{$call}();
+                };
+                if ($method === 'ANY') Router::register('ANY', (string)$route['path'], $handler, $opts);
+                elseif (in_array($method, ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'], true)) Router::register($method, (string)$route['path'], $handler, $opts);
+                else Router::register('ANY', (string)$route['path'], $handler, $opts);
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------
+     * 插件包（bundle）
+     *
+     * 一个插件包 = 根目录的 plugins/{id}.php 清单 + plugins/{id}/ 目录。
+     * 清单返回数组：id / kind / title / version / vendor / description / icon
+     *   + fields（共享配置）+ plugins（成员插件）+ routes（入站路由）+ supplier（货源驱动）。
+     * 用于原生内置魔方财务、WHMCS，以及兼容任意第三方 IDC 系统：
+     *   兼容 idcaaa → 写 plugins/idcaaa.php 清单 + plugins/idcaaa/ 放其插件。
+     * ------------------------------------------------------------------ */
+    public static function bundles(bool $refresh = false): array
+    {
+        if (self::$bundles !== null && !$refresh) return self::$bundles;
+        self::$bundles = [];
+        self::$bundleMembers = [];
+        foreach ((array)glob(PLUGIN_PATH . '/*.php') as $file) {
+            $id = basename($file, '.php');
+            if ($id === '' || str_starts_with($id, '_') || in_array($id, self::BUNDLE_BASES, true)) continue;
+            try {
+                $def = require $file;
+                if (!is_array($def) || empty($def['id'])) continue;
+                if (empty($def['plugins']) && empty($def['routes']) && empty($def['supplier'])) continue;
+                $def['id'] = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$def['id']);
+                $def['kind'] = in_array($def['kind'] ?? 'compat', self::BUNDLE_KINDS, true) ? $def['kind'] : 'compat';
+                $def['title'] = (string)($def['title'] ?? $def['id']);
+                $def['version'] = (string)($def['version'] ?? '1.0');
+                self::$bundles[$def['id']] = $def;
+                foreach ((array)($def['plugins'] ?? []) as $member) {
+                    if (!is_array($member) || empty($member['type'])) continue;
+                    $type = (string)$member['type'];
+                    $name = (string)($member['name'] ?? $def['id']);
+                    $member['bundle'] = $def['id'];
+                    $member['file'] = (string)($member['file'] ?? $type . '.php');
+                    self::$bundleMembers[$type . ':' . $name] = $member;
+                }
+            } catch (\Throwable $e) {
+                self::logError('加载插件包失败: ' . $id, $e);
+            }
+        }
+        ksort(self::$bundles);
+        return self::$bundles;
+    }
+
+    public static function bundle(string $id): ?array
+    {
+        return self::bundles()[$id] ?? null;
+    }
+
+    /** 返回成员插件描述（type:name => member），供 discover() 合并使用 */
+    public static function bundleMembers(): array
+    {
+        self::bundles();
+        return self::$bundleMembers;
+    }
+
+    /** 查询某 type/name 是否属于某插件包 */
+    public static function bundleOf(string $type, string $name): ?string
+    {
+        $m = self::bundleMembers()[$type . ':' . $name] ?? null;
+        return $m ? (string)$m['bundle'] : null;
+    }
+
+    public static function bundleEnabled(string $id): bool
+    {
+        $r = self::record('bundle', $id);
+        return $r && (int)$r['status'] === 1;
+    }
+
+    public static function bundleConfig(string $id): array
+    {
+        $r = self::record('bundle', $id);
+        $cfg = $r ? json_decode((string)$r['config'], true) : [];
+        return is_array($cfg) ? $cfg : [];
+    }
+
+    public static function saveBundleConfig(string $id, array $config): void
+    {
+        $bundle = self::bundle($id);
+        $json = json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $exists = Db::table('plugin')->where(['type' => 'bundle', 'name' => $id])->find();
+        $title = $bundle ? (string)($bundle['title'] ?? $id) : $id;
+        $version = $bundle ? (string)($bundle['version'] ?? '1.0') : '1.0';
+        if ($exists) {
+            Db::table('plugin')->where('id', $exists['id'])->update([
+                'config' => $json, 'title' => $title, 'version' => $version, 'updated_at' => now(),
+            ]);
+        } else {
+            Db::table('plugin')->insert([
+                'type' => 'bundle', 'name' => $id, 'title' => $title, 'version' => $version,
+                'status' => 0, 'config' => $json, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        self::$records = null;
+    }
+
+    public static function toggleBundle(string $id, bool $on): void
+    {
+        $row = Db::table('plugin')->where(['type' => 'bundle', 'name' => $id])->find();
+        if (!$row) {
+            self::saveBundleConfig($id, []);
+            $row = Db::table('plugin')->where(['type' => 'bundle', 'name' => $id])->find();
+        }
+        if (!$row) return;
+        Db::table('plugin')->where('id', $row['id'])->update(['status' => $on ? 1 : 0, 'updated_at' => now()]);
+        self::$records = null;
+        $bundle = self::bundle($id);
+        if (!$bundle) return;
+        try {
+            $fn = $on ? ($bundle['install'] ?? null) : ($bundle['uninstall'] ?? null);
+            if (is_callable($fn)) $fn();
+        } catch (\Throwable $e) {
+            self::logError('插件包生命周期失败: ' . $id, $e);
+        }
+    }
+
+    /** 货源驱动注册（供 app\service\Supplier 使用），返回 [name => ['label','class','file','bundle']] */
+    public static function bundleDrivers(): array
+    {
+        $out = [];
+        foreach (self::bundles() as $id => $bundle) {
+            $s = $bundle['supplier'] ?? null;
+            if (!is_array($s)) continue;
+            $name = (string)($s['name'] ?? $id);
+            $out[$name] = [
+                'label' => (string)($s['label'] ?? $bundle['title'] ?? $id),
+                'class' => (string)($s['class'] ?? ''),
+                'file' => (string)($s['file'] ?? 'Driver.php'),
+                'bundle' => $id,
+            ];
+        }
+        return $out;
+    }
+
+    public static function bundleDriver(string $name): ?array
+    {
+        return self::bundleDrivers()[$name] ?? null;
     }
 
     /* ------------------------------------------------------------------
@@ -211,11 +385,16 @@ class Plugin
         return self::entry($type, $id);
     }
 
-    /** 插件入口文件：目录插件优先 plugin.php，其次 {id}.php */
+    /** 插件入口文件：目录插件优先 plugin.php，其次 {id}.php；插件包成员解析到包目录内 */
     public static function entry(string $type, string $id): string
     {
         $type = preg_replace('/[^a-zA-Z0-9_\-]/', '', $type);
         $id = preg_replace('/[^a-zA-Z0-9_\-]/', '', $id);
+        $member = self::bundleMembers()[$type . ':' . $id] ?? null;
+        if ($member) {
+            $entry = PLUGIN_PATH . '/' . $member['bundle'] . '/' . $member['file'];
+            if (is_file($entry)) return $entry;
+        }
         $dir = PLUGIN_PATH . '/' . $type . '/' . $id;
         if (is_dir($dir)) {
             foreach (['plugin.php', 'main.php', 'index.php'] as $name) {
@@ -227,6 +406,7 @@ class Plugin
 
     public static function isDirPlugin(string $type, string $id): bool
     {
+        if (self::bundleOf($type, $id) !== null) return true;
         return is_dir(PLUGIN_PATH . '/' . $type . '/' . preg_replace('/[^a-zA-Z0-9_\-]/', '', $id));
     }
 
@@ -264,6 +444,26 @@ class Plugin
                 }
             } catch (\Throwable $e) {
                 $out[$id] = ['id' => $id, 'title' => $id, 'version' => '-', 'error' => $e->getMessage()];
+            }
+        }
+        // 合并插件包（bundle）内的成员插件
+        foreach (self::bundleMembers() as $key => $member) {
+            if ($member['type'] !== $type) continue;
+            $name = $member['name'];
+            if (isset($out[$name])) continue; // 独立插件优先
+            $entry = PLUGIN_PATH . '/' . $member['bundle'] . '/' . $member['file'];
+            if (!is_file($entry)) continue;
+            try {
+                $obj = require $entry;
+                if (is_object($obj) && method_exists($obj, 'info')) {
+                    $info = $obj->info();
+                    $info['id'] = $info['id'] ?? $name;
+                    $info['bundle'] = $member['bundle'];
+                    $info['kind'] = self::bundle($member['bundle'])['kind'] ?? 'compat';
+                    $out[$name] = $info;
+                }
+            } catch (\Throwable $e) {
+                $out[$name] = ['id' => $name, 'title' => $name, 'version' => '-', 'error' => $e->getMessage(), 'bundle' => $member['bundle']];
             }
         }
         self::$discovered[$type] = $out;

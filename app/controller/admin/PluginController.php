@@ -200,6 +200,9 @@ class PluginController extends Base
         $this->validate($type, $name);
         if (!$this->request->isPost()) return $this->redirect(admin_url('/plugins'));
         if (!can('plugin.delete')) return $this->error('无权删除插件');
+        if (Plugin::bundleOf($type, $name) !== null) {
+            return $this->error('该插件属于内置插件包，请在「对接通道」页面管理');
+        }
         $record = Plugin::record($type, $name);
         if ($record && (int)$record['status'] === 1) Plugin::toggle($type, $name, false);
         $entry = Plugin::entry($type, $name);
@@ -226,5 +229,109 @@ class PluginController extends Base
     {
         if (!in_array($type, Plugin::TYPES, true)) throw new \think\HttpException('无效插件类型', 404);
         if (!preg_match('/^[a-zA-Z0-9_\-]+$/', $name)) throw new \think\HttpException('无效插件名称', 404);
+    }
+
+    /* ------------------------------------------------------------------
+     * 插件包（bundle）：对接通道管理
+     * ------------------------------------------------------------------ */
+    public function bundles(): Response
+    {
+        $items = [];
+        foreach (Plugin::bundles() as $id => $b) {
+            $record = Plugin::record('bundle', $id);
+            $b['enabled'] = $record && (int)$record['status'] === 1;
+            $b['installed'] = (bool)$record;
+            $b['config'] = $record ? (json_decode((string)$record['config'], true) ?: []) : [];
+            $b['route_count'] = count((array)($b['routes'] ?? []));
+            $b['has_supplier'] = !empty($b['supplier']);
+            $b['member_count'] = count((array)($b['plugins'] ?? []));
+            $items[] = $b;
+        }
+        return $this->view('plugin_bundles', compact('items'));
+    }
+
+    public function bundleConfig(string $id): Response
+    {
+        if (!preg_match('/^[a-zA-Z0-9_\-]+$/', $id)) throw new \think\HttpException('无效插件包', 404);
+        $bundle = Plugin::bundle($id);
+        if (!$bundle) return $this->error('插件包不存在', admin_url('/plugin-bundles'));
+        $record = Plugin::record('bundle', $id);
+        $config = Plugin::bundleConfig($id);
+        $fields = $bundle['fields'] ?? [];
+
+        if ($this->request->isPost()) {
+            $new = $config;
+            foreach ($fields as $field) {
+                $key = (string)$field['name'];
+                $ftype = (string)($field['type'] ?? 'text');
+                if ($ftype === 'info' || $ftype === 'hidden') {
+                    if ($ftype === 'hidden') $new[$key] = (string)$this->request->param($key, $new[$key] ?? '');
+                    continue;
+                }
+                if ($ftype === 'password') {
+                    $value = (string)$this->request->param($key);
+                    if ($value !== '') $new[$key] = $value;
+                    continue;
+                }
+                if ($ftype === 'checkbox') {
+                    $new[$key] = $this->request->bool($key) ? '1' : '0';
+                    continue;
+                }
+                $new[$key] = (string)$this->request->param($key, $new[$key] ?? ($field['default'] ?? ''));
+            }
+            Plugin::saveBundleConfig($id, $new);
+            Plugin::toggleBundle($id, $this->request->bool('enabled'));
+            $this->logAction('配置插件包', ['id' => $id]);
+            return $this->success('插件包配置已保存', admin_url('/plugin-bundles'));
+        }
+        return $this->view('plugin_bundle_config', compact('bundle', 'id', 'config', 'fields', 'record'));
+    }
+
+    public function bundleToggle(string $id): Response
+    {
+        if (!preg_match('/^[a-zA-Z0-9_\-]+$/', $id)) throw new \think\HttpException('无效插件包', 404);
+        if (!$this->request->isPost()) return $this->redirect(admin_url('/plugin-bundles'));
+        $bundle = Plugin::bundle($id);
+        if (!$bundle) return $this->error('插件包不存在', admin_url('/plugin-bundles'));
+        $record = Plugin::record('bundle', $id);
+        $on = $record ? (int)$record['status'] !== 1 : true;
+        Plugin::toggleBundle($id, $on);
+        $this->logAction('切换插件包', ['id' => $id, 'enabled' => $on]);
+        return $this->success($on ? '插件包已启用' : '插件包已停用');
+    }
+
+    public function bundleTest(string $id): Response
+    {
+        if (!preg_match('/^[a-zA-Z0-9_\-]+$/', $id)) throw new \think\HttpException('无效插件包', 404);
+        if (!$this->request->isPost()) return $this->redirect(admin_url('/plugin-bundles'));
+        $bundle = Plugin::bundle($id);
+        if (!$bundle) return $this->error('插件包不存在', admin_url('/plugin-bundles'));
+        $reg = Plugin::bundleDriver($id) ?? (Plugin::bundleDriver($bundle['supplier']['name'] ?? '') ?: null);
+        if (!$reg) return $this->error('该插件包未提供货源驱动，无法连通测试', admin_url('/plugin-bundles'));
+        $cfg = Plugin::bundleConfig($id);
+        $url = trim((string)($cfg['api_url'] ?? ''));
+        if ($url === '') return $this->error('请先填写上游地址', admin_url('/plugin-bundle/' . $id));
+        $row = [
+            'id' => 0, 'name' => (string)($bundle['title'] ?? $id),
+            'driver' => (string)($bundle['supplier']['name'] ?? $id),
+            'api_url' => $url, 'api_key' => (string)($cfg['key'] ?? ''),
+            'identifier' => (string)($cfg['identifier'] ?? ''),
+            'secret' => (string)($cfg['secret'] ?? ''),
+            'currency' => (string)($cfg['currency'] ?? base_currency()),
+            'config' => $cfg,
+        ];
+        try {
+            $file = PLUGIN_PATH . '/' . $reg['bundle'] . '/' . ltrim($reg['file'], '/');
+            if (is_file($file)) require_once $file;
+            $class = $reg['class'];
+            if ($class === '' || !class_exists($class)) throw new \RuntimeException('货源驱动类缺失');
+            $res = (new $class($row))->test();
+        } catch (\Throwable $e) {
+            $res = ['ok' => false, 'error' => $e->getMessage()];
+        }
+        $this->logAction('测试插件包', ['id' => $id, 'result' => $res]);
+        return !empty($res['ok'])
+            ? $this->success($res['msg'] ?? '测试通过', admin_url('/plugin-bundle/' . $id))
+            : $this->error($res['error'] ?? '测试失败', admin_url('/plugin-bundle/' . $id));
     }
 }

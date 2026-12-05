@@ -646,6 +646,7 @@ function admin_menu(): array
         ]],
         ['title' => '系统', 'items' => [
             ['title' => '插件', 'url' => admin_url('/plugins'), 'perm' => 'plugin.index', 'icon' => 'plug'],
+            ['title' => '对接通道', 'url' => admin_url('/plugin-bundles'), 'perm' => 'plugin.index', 'icon' => 'plug'],
             ['title' => '自定义字段', 'url' => admin_url('/data/custom_field'), 'perm' => 'custom.index', 'icon' => 'tag'],
             ['title' => '自定义菜单', 'url' => admin_url('/data/admin_menu'), 'perm' => 'custom.index', 'icon' => 'layout'],
             ['title' => '模板', 'url' => admin_url('/templates'), 'perm' => 'template.index', 'icon' => 'layout'],

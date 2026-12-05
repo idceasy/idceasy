@@ -1,0 +1,45 @@
+{include header}
+<div class="adm-head">
+  <div><h1>对接通道</h1><p>原生内置魔方财务 / WHMCS，以及第三方 IDC 系统兼容层。每个通道一个插件包：根目录 <code>plugins/{id}.php</code> 清单 + <code>plugins/{id}/</code> 目录。</p></div>
+  <span class="small muted">规范见 docs/BUNDLE.md</span>
+</div>
+
+{if !$items}
+<div class="card"><p class="muted">未发现任何插件包。请检查 plugins/ 根目录下的清单文件。</p></div>
+{/if}
+
+{loop $items as $b}
+<div class="card" style="margin-bottom:16px">
+  <div class="between">
+    <div>
+      <div class="flex" style="align-items:center;gap:10px">
+        <h3 style="margin:0">{$b.title}</h3>
+        <span class="badge {if $b.kind == 'native'}blue{else}purple{/if}">{if $b.kind == 'native'}原生内置{else}兼容层{/if}</span>
+        <span class="badge {if $b.enabled}ok{else}muted{/if}">{if $b.enabled}已启用{else}未启用{/if}</span>
+      </div>
+      <p class="small muted" style="margin:6px 0 0">v{$b.version} · <span class="mono">{$b.id}</span>{if $b.vendor} · {$b.vendor}{/if}</p>
+    </div>
+    <div class="flex" style="flex-wrap:wrap">
+      <a class="btn btn-sm" href="{admin_url('/plugin-bundle/' . $b.id)}">配置</a>
+      <form method="post" action="{admin_url('/plugin-bundle/' . $b.id . '/toggle')}">
+        {csrf}<button class="btn btn-sm" type="submit">{if $b.enabled}停用{else}启用{/if}</button>
+      </form>
+      {if $b.has_supplier}
+      <form method="post" action="{admin_url('/plugin-bundle/' . $b.id . '/test')}">
+        {csrf}<button class="btn btn-sm" type="submit">测试连接</button>
+      </form>
+      {/if}
+    </div>
+  </div>
+  <div class="plugin-desc" style="margin:10px 0">{$b.description}</div>
+  <div class="plugin-meta">
+    {if $b.has_supplier}<span class="badge blue">上游货源</span>{/if}
+    {if $b.route_count}<span class="badge blue">入站 API × {$b.route_count}</span>{/if}
+    {if $b.member_count}<span class="badge blue">成员插件 × {$b.member_count}</span>{/if}
+    {if $b.routes}
+      {loop $b.routes as $r}<span class="mono small">{if $r.method}{$r.method}{else}ANY{/if} {$r.path}</span>{/loop}
+    {/if}
+  </div>
+</div>
+{/loop}
+{include footer}

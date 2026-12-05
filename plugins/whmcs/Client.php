@@ -2,9 +2,9 @@
 /**
  * WHMCS 远程调用客户端（供同步插件使用）
  */
-namespace app\service;
+namespace plugins\whmcs;
 
-class WhmcsSync
+class Client
 {
     public static function call(array $cfg, string $action, array $params = []): array
     {

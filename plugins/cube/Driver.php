@@ -5,9 +5,9 @@
  * 协议：POST {api_url}/api/cube  {"action":"...","data":{...}}
  * 认证：X-ICE-KEY，可选 HMAC 签名。
  */
-namespace app\service\supplier;
+namespace plugins\cube;
 
-class CubeDriver extends Driver
+class Driver extends \app\service\supplier\Driver
 {
     protected function api(string $action, array $data = []): array
     {

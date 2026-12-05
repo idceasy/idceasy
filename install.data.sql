@@ -71,7 +71,7 @@ INSERT INTO `ice_config` (`k`,`v`) VALUES
 ('invoice_company',''),
 ('invoice_tax_no',''),
 ('invoice_note',''),
-('schema_version','2.1.0'),
+('schema_version','3.0.0'),
 ('debug','0');
 
 INSERT INTO `ice_admin_role` (`id`,`name`,`permissions`,`created_at`) VALUES

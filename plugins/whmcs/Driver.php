@@ -7,15 +7,15 @@
  * 生命周期：ModuleSuspend / ModuleUnsuspend / ModuleTerminate / ModuleChangePassword / ModuleChangePackage
  * 续费：UpdateClientProduct（或按配置重新下单）
  */
-namespace app\service\supplier;
+namespace plugins\whmcs;
 
-use app\service\WhmcsSync;
+use plugins\whmcs\Client;
 
-class WhmcsDriver extends Driver
+class Driver extends \app\service\supplier\Driver
 {
     protected function call(string $action, array $params = []): array
     {
-        $res = WhmcsSync::call([
+        $res = Client::call([
             'api_url' => (string)($this->supplier['api_url'] ?? ''),
             'identifier' => (string)($this->supplier['identifier'] ?? ''),
             'secret' => (string)($this->supplier['secret'] ?? ''),

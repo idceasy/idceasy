@@ -11,7 +11,7 @@ use think\Db;
 
 class Migrator
 {
-    public const VERSION = '2.1.0';
+    public const VERSION = '3.0.0';
 
     public static function currentVersion(): string
     {
@@ -133,6 +133,9 @@ class Migrator
             ],
             'ticket_reply' => [
                 'is_internal' => 'tinyint NOT NULL DEFAULT 0',
+            ],
+            'plugin' => [
+                'bundle' => "varchar(30) NOT NULL DEFAULT ''",
             ],
         ];
     }
